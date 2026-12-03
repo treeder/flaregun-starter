@@ -224,7 +224,7 @@ function render(d) {
                 <span class="bento-icon-badge" aria-hidden="true">
                   <md-icon>widgets</md-icon>
                 </span>
-                <span class="bento-tag">material-esm</span>
+                <span class="bento-tag">appoxy/material</span>
               </div>
               <h3 class="bento-title">Material 3 Web Components</h3>
               <p class="bento-desc">

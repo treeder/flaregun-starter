@@ -31,13 +31,13 @@ export async function layout(d) {
             "imports": {
               "lit": "https://cdn.jsdelivr.net/npm/lit@3/index.js",
               "lit/": "https://cdn.jsdelivr.net/npm/lit@3/",
-              "@lit/localize": "https://cdn.jsdelivr.net/npm/@lit/localize/lit-localize.js",
+              "@lit/localize": "https://cdn.jsdelivr.net/npm/@lit/localize@0.12.2/lit-localize.js",
               "@lit/reactive-element": "https://cdn.jsdelivr.net/npm/@lit/reactive-element@2/reactive-element.js",
               "@lit/reactive-element/": "https://cdn.jsdelivr.net/npm/@lit/reactive-element@2/",
               "lit-element/lit-element.js": "https://cdn.jsdelivr.net/npm/lit-element@4/lit-element.js",
               "lit-html": "https://cdn.jsdelivr.net/npm/lit-html@3/lit-html.js",
               "lit-html/": "https://cdn.jsdelivr.net/npm/lit-html@3/",
-              "material/": "https://cdn.jsdelivr.net/gh/material-esm/material@3/",
+              "material/": "https://cdn.jsdelivr.net/gh/appoxy/material@3/",
               "api": "https://cdn.jsdelivr.net/gh/treeder/api@1/api.js",
               "state": "https://cdn.jsdelivr.net/gh/treeder/state@3/state.js",
               "models": "https://cdn.jsdelivr.net/gh/treeder/models@1/index.js",
@@ -172,7 +172,7 @@ function footer(d) {
                 </a>
               </li>
               <li>
-                <a href="https://material-esm.github.io/material/demo/" target="_blank" rel="noopener noreferrer">
+                <a href="https://appoxy.github.io/material/demo/" target="_blank" rel="noopener noreferrer">
                   Material 3 ESM
                 </a>
               </li>
