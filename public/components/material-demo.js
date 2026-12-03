@@ -146,12 +146,12 @@ export class MaterialDemo extends LitElement {
               <div class="headline-medium">Material 3 Web Components</div>
               <div class="text-muted mt4">
                 Full showcase of pure ESM components from
-                <a href="https://github.com/material-esm/material" target="_blank" style="font-weight: 500;"
-                  >material-esm</a
+                <a href="https://github.com/appoxy/material" target="_blank" style="font-weight: 500;"
+                  >appoxy/material</a
                 >. Always use these components when building features instead of creating custom HTML controls.
               </div>
             </div>
-            <a href="https://material-esm.github.io/material/demo/" target="_blank">
+            <a href="https://appoxy.github.io/material/demo/" target="_blank">
               <md-button color="tonal">
                 <md-icon slot="icon">open_in_new</md-icon>
                 Official Demo
