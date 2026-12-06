@@ -38,6 +38,13 @@ test('Landing page, seeded products, and authenticated CRUD flow', async () => {
   expect(detailHtml).toContain('<product-detail')
   expect(detailHtml).not.toContain('can-manage')
 
+  for (const missingId of ['.env', 'nonexistent-product-id']) {
+    const missingRes = await fetch(`${baseUrl}/products/${missingId}`)
+    expect(missingRes.status).toBe(404)
+    const missingHtml = await missingRes.text()
+    expect(missingHtml).toContain('Product Not Found')
+  }
+
   // 4. Unauthenticated write operations (POST, PUT, DELETE) are rejected with 401
   const unauthCreateRes = await fetch(`${baseUrl}/v1/products`, {
     method: 'POST',
@@ -219,6 +226,17 @@ test('Landing page, seeded products, and authenticated CRUD flow', async () => {
     headers: { Cookie: cookieHeader2 },
   })
   expect(user2GetDraftRes.status).toBe(404)
+
+  const unauthDraftPageRes = await fetch(`${baseUrl}/products/${createdId}`)
+  expect(unauthDraftPageRes.status).toBe(404)
+  const user2DraftPageRes = await fetch(`${baseUrl}/products/${createdId}`, {
+    headers: { Cookie: cookieHeader2 },
+  })
+  expect(user2DraftPageRes.status).toBe(404)
+  const ownerDraftPageRes = await fetch(`${baseUrl}/products/${createdId}`, {
+    headers: { Cookie: cookieHeader },
+  })
+  expect(ownerDraftPageRes.status).toBe(200)
 
   const user2UpdateUser1Res = await fetch(`${baseUrl}/v1/products/${createdId}`, {
     method: 'PUT',
