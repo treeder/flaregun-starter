@@ -58,6 +58,44 @@ Every HTTP request, scheduled cron event, and queue batch runs through `flaregun
 
 ---
 
+## JavaScript Style — Prefer `async` / `await`
+
+- **Always prefer `async` / `await` over Promise chaining (`.then()`, `.catch()`, `.finally()`)** in both server-side (`functions/`, `src/`) and client-side (`public/`) JavaScript.
+- Use `try` / `catch` / `finally` blocks around `await` calls for error handling and cleanup instead of `.catch()` / `.finally()` chains.
+- For concurrent independent operations, use `await Promise.all([...])` (or `await Promise.allSettled([...])`) instead of chaining `.then()` callbacks.
+- Avoid mixing `.then()` / `.catch()` chains inside `async` functions; extract a small `async` helper if needed (e.g., when passing work to `c.waitUntil(...)`).
+
+```js
+// Prefer:
+async function loadProduct(c, id) {
+  try {
+    const product = await c.data.d1.get(Product, id)
+    if (!product) return null
+    const reviews = await c.data.d1.all(Review, { where: { productId: id } })
+    return { product, reviews }
+  } catch (err) {
+    c.data.logger.log('Failed to load product', err)
+    throw err
+  }
+}
+
+// Avoid:
+function loadProduct(c, id) {
+  return c.data.d1
+    .get(Product, id)
+    .then((product) => {
+      if (!product) return null
+      return c.data.d1.all(Review, { where: { productId: id } }).then((reviews) => ({ product, reviews }))
+    })
+    .catch((err) => {
+      c.data.logger.log('Failed to load product', err)
+      throw err
+    })
+}
+```
+
+---
+
 ## D1 Database Wrapper (`flaregun/d1.js`)
 
 The `D1` class wraps the native Cloudflare D1 Database binding to add advanced object mapping, query builders, and automated field formatting.
