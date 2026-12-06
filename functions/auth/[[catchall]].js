@@ -1,9 +1,51 @@
 import { Passkeys } from 'passkeys'
+import { APIError } from 'api'
 import { hostURL, domainLevels } from '../utils.js'
 import { isoBase64URL } from '@simplewebauthn/server/helpers'
 import { User } from '../data/users.js'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function getStoredCredentialId(record) {
+  if (!record || typeof record !== 'object') return null
+  const raw = record.id ?? record.credentialID
+  if (typeof raw === 'string' && raw) return raw
+  if (raw && typeof raw === 'object') {
+    try {
+      const bytes = raw instanceof Uint8Array ? raw : Uint8Array.from(Object.values(raw))
+      if (bytes.length > 0) {
+        return isoBase64URL.fromBuffer(bytes)
+      }
+    } catch {}
+  }
+  return null
+}
+
+function matchesAuthenticatedUserId(providedUserId, authUserId) {
+  if (typeof providedUserId !== 'string' || !providedUserId) return false
+  if (providedUserId === authUserId) return true
+  const trimmed = isoBase64URL.trimPadding(providedUserId)
+  if (trimmed && isoBase64URL.isBase64URL(trimmed)) {
+    try {
+      if (isoBase64URL.toUTF8String(trimmed) === authUserId) return true
+    } catch {}
+  }
+  return false
+}
+
+function replaceJsonRequestBody(c, body) {
+  const headers = new Headers(c.request.headers)
+  headers.set('content-type', 'application/json')
+  headers.delete('content-length')
+  return {
+    ...c,
+    request: new Request(c.request.url, {
+      method: c.request.method,
+      headers,
+      body: JSON.stringify(body),
+    }),
+  }
+}
 
 function sanitizeRedirectLocation(rawLocation, origin) {
   if (!rawLocation) return '/'
@@ -35,11 +77,116 @@ function assertInteractiveSession(c) {
 export async function onRequest(c) {
   let p = c.params.catchall
   const origin = hostURL(c)
+  const isPasskeyVerify = p[0] === 'passkeys' && p[1] === 'verify'
+  let verifiedOwnerId = null
+
+  if (isPasskeyVerify) {
+    if (c.request.method !== 'POST') {
+      return Response.json({ error: { message: 'Method not allowed' } }, { status: 405 })
+    }
+    let verifyBody = null
+    try {
+      const text = await c.request.clone().text()
+      verifyBody = text ? JSON.parse(text) : null
+    } catch {
+      return Response.json({ error: { message: 'Invalid JSON body' } }, { status: 400 })
+    }
+    if (!verifyBody || typeof verifyBody !== 'object' || Array.isArray(verifyBody)) {
+      return Response.json({ error: { message: 'Invalid JSON body' } }, { status: 400 })
+    }
+
+    const credId = verifyBody?.credential?.id
+    const rawUserHandle = verifyBody?.credential?.response?.userHandle
+    if (typeof credId !== 'string' || !credId.trim() || typeof rawUserHandle !== 'string' || !rawUserHandle.trim()) {
+      return Response.json({ error: { message: 'Unauthorized' } }, { status: 401 })
+    }
+
+    const cleanUserHandle = isoBase64URL.trimPadding(rawUserHandle)
+    if (!cleanUserHandle || !isoBase64URL.isBase64URL(cleanUserHandle)) {
+      return Response.json({ error: { message: 'Unauthorized' } }, { status: 401 })
+    }
+
+    let decodedUserHandle = null
+    try {
+      decodedUserHandle = isoBase64URL.toUTF8String(cleanUserHandle)
+    } catch {
+      return Response.json({ error: { message: 'Unauthorized' } }, { status: 401 })
+    }
+    if (!decodedUserHandle) {
+      return Response.json({ error: { message: 'Unauthorized' } }, { status: 401 })
+    }
+
+    const directRaw = await c.env.KV.get(`passkeys-${credId}`)
+    if (!directRaw) {
+      return Response.json({ error: { message: 'Unauthorized' } }, { status: 401 })
+    }
+    let directPasskey = null
+    try {
+      directPasskey = JSON.parse(directRaw)
+    } catch {
+      return Response.json({ error: { message: 'Unauthorized' } }, { status: 401 })
+    }
+    const storedId = getStoredCredentialId(directPasskey)
+    if (
+      !directPasskey ||
+      typeof directPasskey.webAuthnUserID !== 'string' ||
+      !directPasskey.webAuthnUserID ||
+      directPasskey.webAuthnUserID !== decodedUserHandle ||
+      (storedId && storedId !== credId) ||
+      !directPasskey.publicKey
+    ) {
+      return Response.json({ error: { message: 'Unauthorized' } }, { status: 401 })
+    }
+
+    verifiedOwnerId = directPasskey.webAuthnUserID
+    if (cleanUserHandle !== rawUserHandle) {
+      verifyBody.credential.response.userHandle = cleanUserHandle
+      c = replaceJsonRequestBody(c, verifyBody)
+    }
+  }
+
+  const kvWrapper = {
+    get: async (key, options) => c.env.KV.get(key, options),
+    put: async (key, value, options) => {
+      if (isPasskeyVerify && typeof key === 'string' && key.startsWith('session-')) {
+        if (!verifiedOwnerId) {
+          throw new APIError('Unauthorized', { status: 401 })
+        }
+        let sessionRecord = null
+        try {
+          sessionRecord = typeof value === 'string' ? JSON.parse(value) : { ...value }
+        } catch {
+          throw new APIError('Invalid session payload', { status: 400 })
+        }
+        if (!sessionRecord || typeof sessionRecord !== 'object' || Array.isArray(sessionRecord)) {
+          throw new APIError('Invalid session payload', { status: 400 })
+        }
+        sessionRecord.userId = verifiedOwnerId
+        value = JSON.stringify(sessionRecord)
+      }
+      if (
+        !isPasskeyVerify &&
+        p[0] === 'passkeys' &&
+        p[1] === 'create' &&
+        typeof key === 'string' &&
+        key.startsWith('passkeys-')
+      ) {
+        const existingPasskey = await c.env.KV.get(key)
+        if (existingPasskey) {
+          throw new APIError('Passkey credential already registered', { status: 409 })
+        }
+      }
+      return c.env.KV.put(key, value, options)
+    },
+    delete: async (key) => c.env.KV.delete(key),
+    list: async (options) => (typeof c.env.KV.list === 'function' ? c.env.KV.list(options) : { keys: [] }),
+  }
+
   let passkeys = new Passkeys({
     appName: 'Flaregun',
     baseURL: `${origin}/auth`,
     domainLevels: domainLevels(c),
-    kv: c.env.KV,
+    kv: kvWrapper,
     mailer: c.data.mailer,
     logger: c.data.logger,
     emailStart: async ({ email }) => {
@@ -116,22 +263,37 @@ export async function onRequest(c) {
     if (p[1] == 'create') {
       const authErr = assertInteractiveSession(c)
       if (authErr) return authErr
+      if (c.request.method !== 'POST') {
+        return Response.json({ error: { message: 'Method not allowed' } }, { status: 405 })
+      }
       let body = null
       try {
-        body = await c.request.clone().json()
+        const text = await c.request.clone().text()
+        body = text ? JSON.parse(text) : null
       } catch {
         return Response.json({ error: { message: 'Invalid JSON body' } }, { status: 400 })
       }
-      if (body?.userId) {
-        let decodedUserId = body.userId
-        try {
-          decodedUserId = isoBase64URL.toUTF8String(body.userId)
-        } catch {}
-        if (decodedUserId !== c.data.user.id && body.userId !== c.data.user.id) {
-          return Response.json({ error: { message: 'Forbidden: user mismatch' } }, { status: 403 })
-        }
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        return Response.json({ error: { message: 'Invalid JSON body' } }, { status: 400 })
       }
-      return await passkeys.create(c)
+      const authUserId = String(c.data.user.id)
+      if (body.userId !== undefined && body.userId !== null && !matchesAuthenticatedUserId(body.userId, authUserId)) {
+        return Response.json({ error: { message: 'Forbidden: user mismatch' } }, { status: 403 })
+      }
+      if (!body.credential || typeof body.credential !== 'object' || Array.isArray(body.credential)) {
+        return Response.json({ error: { message: 'Invalid credential' } }, { status: 400 })
+      }
+
+      body.userId = isoBase64URL.fromUTF8String(authUserId)
+      c = replaceJsonRequestBody(c, body)
+      try {
+        return await passkeys.create(c)
+      } catch (err) {
+        if (typeof err?.status === 'number' && err.status >= 400 && err.status < 500) {
+          return Response.json({ error: { message: err.message } }, { status: err.status })
+        }
+        return Response.json({ error: { message: err?.message || 'Passkey verification failed' } }, { status: 400 })
+      }
     }
     if (p[1] == 'verify') {
       return await passkeys.verify(c)
