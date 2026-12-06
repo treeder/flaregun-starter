@@ -5,6 +5,7 @@ export async function onRequestGet(c) {
   let product = await getProduct(c, c.params.id)
   const canManage = Boolean(c.data.user && product && product.userId === c.data.user.id)
   return await c.data.rend.html({
+    status: product ? 200 : 404,
     title: product ? product.name : 'Product Not Found',
     main: render,
     product,
