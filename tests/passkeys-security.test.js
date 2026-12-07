@@ -247,5 +247,111 @@ describe('Passkey User Binding, Credential Ownership, and Collision Protection',
     const signedInMe = await fetch(`${baseUrl}/v1/users/me`, { headers: { Cookie: signedInCookie } })
     expect(signedInMe.status).toBe(200)
     expect((await signedInMe.json()).user.id).toBe(alphaUser.id)
+
+    // 5. Validation & normalization edge cases on /auth/passkeys/create and /auth/passkeys/verify
+    const getCreate = await fetch(`${baseUrl}/auth/passkeys/create`, { headers: { Cookie: alphaCookie } })
+    expect(getCreate.status).toBe(405)
+
+    const getVerify = await fetch(`${baseUrl}/auth/passkeys/verify`)
+    expect(getVerify.status).toBe(405)
+
+    const badJsonCreate = await fetch(`${baseUrl}/auth/passkeys/create`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alphaCookie },
+      body: '{invalid',
+    })
+    expect(badJsonCreate.status).toBe(400)
+
+    const arrayCreate = await fetch(`${baseUrl}/auth/passkeys/create`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alphaCookie },
+      body: '[]',
+    })
+    expect(arrayCreate.status).toBe(400)
+
+    const emptyUserIdCreate = await fetch(`${baseUrl}/auth/passkeys/create`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alphaCookie },
+      body: JSON.stringify({ userId: '', credential: {} }),
+    })
+    expect(emptyUserIdCreate.status).toBe(403)
+
+    // Plain UTF-8 userId on /auth/passkeys/create succeeds
+    const alphaNew2Res = await fetch(`${baseUrl}/auth/passkeys/new`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alphaCookie },
+      body: '{}',
+    })
+    expect(alphaNew2Res.status).toBe(200)
+    const alphaOpts2 = await alphaNew2Res.json()
+    const alphaAuth2 = await createVirtualAuthenticator()
+    const plainUserCreateRes = await fetch(`${baseUrl}/auth/passkeys/create`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: alphaCookie },
+      body: JSON.stringify({
+        userId: alphaUser.id,
+        credential: await alphaAuth2.buildRegistrationCredential(alphaOpts2.challenge, alphaOpts2.rp.id),
+      }),
+    })
+    expect(plainUserCreateRes.status).toBe(200)
+    expect(await plainUserCreateRes.json()).toEqual({ verified: true })
+
+    const badJsonVerify = await fetch(`${baseUrl}/auth/passkeys/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{invalid',
+    })
+    expect(badJsonVerify.status).toBe(400)
+
+    const arrayVerify = await fetch(`${baseUrl}/auth/passkeys/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '[]',
+    })
+    expect(arrayVerify.status).toBe(400)
+
+    const missingHandleVerify = await fetch(`${baseUrl}/auth/passkeys/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: { id: alphaAuth.credentialId, response: {} } }),
+    })
+    expect(missingHandleVerify.status).toBe(401)
+
+    const badB64Verify = await fetch(`${baseUrl}/auth/passkeys/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        credential: { id: alphaAuth.credentialId, response: { userHandle: 'not valid base64url!!!' } },
+      }),
+    })
+    expect(badB64Verify.status).toBe(401)
+
+    // Padded base64url userHandle normalization succeeds on /auth/passkeys/verify
+    const startRes2 = await fetch(`${baseUrl}/auth/passkeys/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    })
+    expect(startRes2.status).toBe(200)
+    const startCookie2 = extractCookieHeader(startRes2)
+    const startOpts2 = await startRes2.json()
+
+    const paddedCred = await alphaAuth2.buildAuthenticationCredential(
+      startOpts2.challenge,
+      alphaUser.id,
+      2,
+      startOpts2.rpId,
+    )
+    const rawHandle = paddedCred.response.userHandle
+    const padLen = (4 - (rawHandle.length % 4)) % 4
+    paddedCred.response.userHandle = rawHandle + '='.repeat(padLen || 4)
+
+    const paddedVerifyRes = await fetch(`${baseUrl}/auth/passkeys/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: startCookie2 },
+      body: JSON.stringify({ credential: paddedCred }),
+    })
+    expect(paddedVerifyRes.status).toBe(200)
+    expect(await paddedVerifyRes.json()).toEqual({ verified: true })
   })
 })
