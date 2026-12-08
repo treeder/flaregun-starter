@@ -81,19 +81,43 @@ describe('Preview URL Cookie Clearing', () => {
   })
 
   describe('functions/signout.js endpoint', () => {
-    it('clears preview url cookies and parent workers.dev cookies on GET', async () => {
-      const c = {
-        request: new Request('https://my-preview.orgname.workers.dev/signout', {
+    function createSignOutContext(request) {
+      const store = new Map([['session-secret123', JSON.stringify({ id: 'secret123', userId: 'u1' })]])
+      const kv = {
+        store,
+        async get(key) {
+          return store.has(key) ? store.get(key) : null
+        },
+        async put(key, value) {
+          store.set(key, value)
+        },
+        async delete(key) {
+          store.delete(key)
+        },
+      }
+      return {
+        request,
+        data: {
+          kv,
+          logger: { log() {}, error() {} },
+        },
+      }
+    }
+
+    it('clears preview url cookies, parent workers.dev cookies, and KV session on GET', async () => {
+      const c = createSignOutContext(
+        new Request('https://my-preview.orgname.workers.dev/signout', {
           headers: {
             host: 'my-preview.orgname.workers.dev',
             cookie: 'session=secret123',
           },
         }),
-      }
+      )
 
       const res = await onRequestGet(c)
       expect(res.status).toBe(302)
       expect(res.headers.get('Location')).toBe('/')
+      expect(c.data.kv.store.has('session-secret123')).toBe(false)
 
       const setCookies = res.headers.getSetCookie?.() || []
       expect(setCookies.length).toBeGreaterThan(0)
@@ -115,14 +139,14 @@ describe('Preview URL Cookie Clearing', () => {
     })
 
     it('handles POST requests identically to GET', async () => {
-      const c = {
-        request: new Request('https://my-preview.orgname.workers.dev/signout', {
+      const c = createSignOutContext(
+        new Request('https://my-preview.orgname.workers.dev/signout', {
           method: 'POST',
           headers: {
             host: 'my-preview.orgname.workers.dev',
           },
         }),
-      }
+      )
 
       const res = await onRequestPost(c)
       expect(res.status).toBe(302)

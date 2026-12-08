@@ -114,7 +114,7 @@ async function validatePasskeyVerifyRequest(c) {
   }
 
   const passkeyKey = `passkeys-${credId}`
-  const directRaw = await c.env.KV.get(passkeyKey)
+  const directRaw = await c.data.kv.get(passkeyKey)
   if (!directRaw) {
     return { error: Response.json({ error: { message: 'Unauthorized' } }, { status: 401 }) }
   }
@@ -164,7 +164,7 @@ export async function onRequest(c) {
         preloadedPasskey = null
         return cached
       }
-      return c.env.KV.get(key, options)
+      return c.data.kv.get(key, options)
     },
     put: async (key, value, options) => {
       if (isPasskeyVerify && typeof key === 'string' && key.startsWith('session-')) {
@@ -195,15 +195,15 @@ export async function onRequest(c) {
         typeof key === 'string' &&
         key.startsWith('passkeys-')
       ) {
-        const existingPasskey = await c.env.KV.get(key)
+        const existingPasskey = await c.data.kv.get(key)
         if (existingPasskey) {
           throw new APIError('Passkey credential already registered', { status: 409 })
         }
       }
-      return c.env.KV.put(key, value, options)
+      return c.data.kv.put(key, value, options)
     },
-    delete: async (key) => c.env.KV.delete(key),
-    list: async (options) => (typeof c.env.KV.list === 'function' ? c.env.KV.list(options) : { keys: [] }),
+    delete: async (key) => c.data.kv.delete(key),
+    list: async (options) => c.data.kv.list(options),
   }
 
   let passkeys = new Passkeys({
@@ -264,7 +264,7 @@ export async function onRequest(c) {
 
       const res = await passkeys.emailVerify(c)
       if (res.status === 302) {
-        await c.env.KV.delete(`email-token-${token}`)
+        await c.data.kv.delete(`email-token-${token}`)
         const safeLocation = sanitizeRedirectLocation(res.headers.get('Location'), origin)
         const headers = new Headers(res.headers)
         headers.set('Location', safeLocation)

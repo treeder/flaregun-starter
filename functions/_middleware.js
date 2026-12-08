@@ -27,16 +27,13 @@ export async function wrap(c) {
         }
       }
     } else {
-      const sess = await getSession({ request: c.request, kv: c.env.KV })
+      const sess = await getSession({ request: c.request, kv: c.data.kv })
       if (sess && sess.userId) {
         let user = await c.data.d1.get(User, sess.userId)
         let kvUser = null
         if (!user || !user.email) {
           try {
-            const rawKvUser = await c.env.KV.get(`users-${sess.userId}`)
-            if (rawKvUser) {
-              kvUser = JSON.parse(rawKvUser)
-            }
+            kvUser = await c.data.kv.getJSON(`users-${sess.userId}`)
           } catch (e) {}
         }
 

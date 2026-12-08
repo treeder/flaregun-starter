@@ -8,7 +8,7 @@ function stripPort(h) {
 }
 
 function canTrustForwardedHost(c, hostHeader) {
-  if (c?.data?.env === 'dev' || c?.env?.ENV === 'dev') return true
+  if (c?.data?.env === 'dev') return true
   if (!hostHeader) return false
   const rawHost = stripPort(hostHeader).toLowerCase()
   return (
@@ -111,7 +111,6 @@ export function clearAuthCookies(c, headers = new Headers()) {
   const lowerHost = host.toLowerCase()
   const isLocal =
     c?.data?.env === 'dev' ||
-    c?.env?.ENV === 'dev' ||
     lowerHost === 'localhost' ||
     lowerHost === '127.0.0.1' ||
     lowerHost.includes('::1')
