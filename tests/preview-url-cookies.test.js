@@ -83,12 +83,17 @@ describe('Preview URL Cookie Clearing', () => {
   describe('functions/signout.js endpoint', () => {
     function createSignOutContext(request) {
       const store = new Map([['session-secret123', JSON.stringify({ id: 'secret123', userId: 'u1' })]])
+      let putCalls = 0
       const kv = {
         store,
+        get putCalls() {
+          return putCalls
+        },
         async get(key) {
           return store.has(key) ? store.get(key) : null
         },
         async put(key, value) {
+          putCalls++
           store.set(key, value)
         },
         async delete(key) {
@@ -118,6 +123,7 @@ describe('Preview URL Cookie Clearing', () => {
       expect(res.status).toBe(302)
       expect(res.headers.get('Location')).toBe('/')
       expect(c.data.kv.store.has('session-secret123')).toBe(false)
+      expect(c.data.kv.putCalls).toBe(0)
 
       const setCookies = res.headers.getSetCookie?.() || []
       expect(setCookies.length).toBeGreaterThan(0)
