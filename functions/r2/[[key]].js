@@ -15,7 +15,7 @@ export async function onRequestGet(c) {
   if (!key) {
     return Response.json({ error: { message: 'file not found' } }, { status: 404 })
   }
-  const file = await c.env.R2.get(key)
+  const file = await c.data.r2.get(key)
   if (!file) {
     return Response.json({ error: { message: 'file not found' } }, { status: 404 })
   }

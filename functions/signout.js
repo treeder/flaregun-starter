@@ -1,18 +1,15 @@
-import { getSession, setSession } from 'passkeys/src/sessions.js'
+import { getSession } from 'passkeys/src/sessions.js'
 import { clearAuthCookies } from './utils.js'
 
 async function handleSignOut(c) {
-  // Invalidate session in memory and KV if available
-  if (c.env?.KV) {
-    try {
-      const sess = await getSession({ request: c.request, kv: c.env.KV })
-      if (sess && sess.id) {
-        await setSession({ request: c.request, kv: c.env.KV }, {})
-        await c.env.KV.delete(`session-${sess.id}`)
-      }
-    } catch (e) {
-      c.data?.logger?.error?.(e)
+  // Invalidate session in KV
+  try {
+    const sess = await getSession({ request: c.request, kv: c.data.kv })
+    if (sess && sess.id) {
+      await c.data.kv.delete(`session-${sess.id}`)
     }
+  } catch (e) {
+    c.data.logger.error(e)
   }
 
   const headers = new Headers({

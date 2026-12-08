@@ -34,8 +34,9 @@ Every HTTP request, scheduled cron event, and queue batch runs through `flaregun
 - `c.data.user`: The authenticated `User` object when the request has a valid session or API key, or `undefined` when unauthenticated.
 - `c.data.apiKey` / `c.data.isAgent`: Present (`ApiKey` record and `true`) when the request was authenticated via an API key (`Authorization: Bearer fg_key_...`, `x-api-key`, or `?token=` on `/mcp`); `undefined` otherwise.
 
-### Critical Rule — No Defensive Existence Checks
+### Critical Rule — Use `c.data` & No Defensive Existence Checks
 
+- **ALWAYS use the pre-initialized `c.data.*` services (`c.data.d1`, `c.data.kv`, `c.data.r2`, `c.data.env`, `c.data.mailer`) instead of accessing `c.env.D1`, `c.env.KV`, `c.env.R2`, `c.env.ENV`, or `c.env.EMAIL` directly** outside of [`functions/init.js`](../functions/init.js).
 - **NEVER check whether `c`, `c.data`, `c.env`, `c.request`, `c.waitUntil`, `c.data.d1`, `c.data.kv`, `c.data.r2`, `c.data.logger`, `c.data.rend`, `c.data.scheduler`, or `c.data.mailer` exist or are functions.**
 - **NEVER write defensive boilerplate** such as:
   - `if (typeof c.waitUntil === 'function') c.waitUntil(...)` or `c.waitUntil?.(...)`
