@@ -117,6 +117,26 @@ The `D1` class wraps the native Cloudflare D1 Database binding to add advanced o
 - Table names default to the pluralized `camelCase` of the model class name (e.g., `User` -> `'users'`, `ApiKey` -> `'apiKeys'`), or `static table` if explicitly set on the class.
 - Prefer `camelCase` for table names and values stored in the database (e.g., `product.type = 'teddyBears'` instead of `'teddy_bears'` or `'teddy-bears'`).
 
+### Schema Design & the `data` JSON Column
+
+- Include a `data: { type: Object }` JSON column on models and **prefer storing miscellaneous, optional, or primarily display-oriented fields inside `data`** instead of adding top-level table columns.
+- **Keep top-level columns for fields that matter to the relational schema**: primary keys (`id`), foreign keys (`userId`, `orgId`), timestamps (`createdAt`, `updatedAt`), fields with indexes or unique constraints (`email`, `status`, `orderNumber`), join keys, or fields frequently used in SQL filtering, sorting, or aggregation.
+- **Put display/metadata fields in `data`**: UI labels, descriptions, avatars/thumbnails, settings, preferences, tags, feature flags, notes, or evolving domain attributes that are mostly rendered rather than indexed.
+- This keeps tables lean and avoids schema migrations when adding or changing fields, while still supporting atomic partial updates via `json_patch` (`c.data.d1.update(Model, id, { data: { subtitle: 'New' } })`) and occasional JSON path queries (`[['data.category', '=', 'books']]`).
+  ```js
+  export class Product {
+    static properties = {
+      id: { type: String, primaryKey: true },
+      userId: { type: String, index: true },
+      status: { type: String, index: true },
+      price: { type: Number },
+      data: { type: Object }, // display & flexible fields: category, tags, discount, badges, etc.
+      createdAt: { type: Date },
+      updatedAt: { type: Date },
+    }
+  }
+  ```
+
 ### Database Operations
 
 - **Get**: `await c.data.d1.get(User, id, q = {})` retrieves a single record by ID.
