@@ -7,7 +7,7 @@ import { timer } from 'flaregun/middleware/timer.js'
 
 import { getSession } from 'passkeys/src/sessions.js'
 import { extractApiKeyToken, hasApiKeyScope, resolveApiKey } from './data/apiKeys.js'
-import { User } from './data/users.js'
+import { User, findUserByEmail } from './data/users.js'
 
 export async function wrap(c) {
   await initRequest(c)
@@ -37,7 +37,12 @@ export async function wrap(c) {
           } catch (e) {}
         }
 
-        const email = user?.email || sess?.email || kvUser?.email || (sess.userId.includes('@') ? sess.userId : null)
+        const rawEmail = user?.email || sess?.email || kvUser?.email || (sess.userId.includes('@') ? sess.userId : null)
+        const email = rawEmail ? String(rawEmail).trim().toLowerCase() : null
+
+        if (!user && email) {
+          user = await findUserByEmail(c.data.d1, email)
+        }
 
         if (!user) {
           user = { id: sess.userId, email }

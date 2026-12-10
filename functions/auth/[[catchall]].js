@@ -2,7 +2,7 @@ import { Passkeys } from 'passkeys'
 import { APIError } from 'api'
 import { hostURL, domainLevels } from '../utils.js'
 import { isoBase64URL } from '@simplewebauthn/server/helpers'
-import { User } from '../data/users.js'
+import { User, findOrCreateUserByEmail } from '../data/users.js'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -214,14 +214,10 @@ export async function onRequest(c) {
     mailer: c.data.mailer,
     logger: c.data.logger,
     emailStart: async ({ email }) => {
-      let normalized = (email || '').toLowerCase().trim()
-      let user = await c.data.d1.first(User, { where: { email: normalized } })
-      if (!user) {
-        user = await c.data.d1.insert(User, {
-          email: normalized,
-          name: normalized.split('@')[0],
-        })
-      }
+      const normalized = (email || '').toLowerCase().trim()
+      const { user } = await findOrCreateUserByEmail(c.data.d1, normalized, {
+        name: normalized.split('@')[0],
+      })
       return { userId: user.id }
     },
   })

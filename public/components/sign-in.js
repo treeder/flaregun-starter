@@ -46,6 +46,7 @@ export class SignIn extends LitElement {
     hasPasskey: { type: Boolean },
     error: { type: Object },
     success: { type: Object },
+    submitting: { type: Boolean },
   }
 
   constructor() {
@@ -57,6 +58,7 @@ export class SignIn extends LitElement {
     this.hasPasskey = false
     this.error = null
     this.success = null
+    this.submitting = false
   }
 
   connectedCallback() {
@@ -103,13 +105,13 @@ export class SignIn extends LitElement {
   render() {
     let err = ''
     if (this.error) {
-      err = html`<div class="error mb16">${this.error.message}</div>`
+      err = html`<div class="error mb16" role="alert">${this.error.message}</div>`
     }
 
     if (this.success) {
       return html`
         <md-card class="p24 w100" style="box-sizing: border-box;">
-          <div class="success">
+          <div class="success" role="status">
             ${this.success.message}
             ${this.success.link ? html`<br /><br /><a href="${this.success.link}">Click to verify</a>` : ''}
           </div>
@@ -160,23 +162,24 @@ export class SignIn extends LitElement {
 
     return html`
       <md-card class="p24 w100" style="box-sizing: border-box;">
-        <form
-          id="signin-form"
-          class="w100"
-          @submit=${(e) => {
-            e.preventDefault()
-            this.emailStart()
-          }}>
+        <form id="signin-form" class="w100" @submit=${this.emailStart}>
           <div class="flex col g16">
             ${err}
             <md-text-field
               label="Email"
+              name="email"
               type="email"
               id="email"
-              @keyup=${this.keyUpHandler}
               required
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              enterkeyhint="go"
+              ?disabled=${this.submitting}
               autocomplete="${this.capable ? 'webauthn' : 'email'}"></md-text-field>
-            <md-button type="button" @click=${this.emailStart} class="mt8">Continue</md-button>
+            <md-button type="submit" ?disabled=${this.submitting} class="mt8">
+              ${this.submitting ? 'Sending link...' : 'Continue'}
+            </md-button>
             ${
               this.capable
                 ? html`
@@ -216,20 +219,17 @@ export class SignIn extends LitElement {
     signOut()
   }
 
-  keyUpHandler(e) {
-    if (e.key === 'Enter') {
-      this.emailStart()
-    }
-  }
-
-  async emailStart() {
+  async emailStart(e) {
+    e?.preventDefault?.()
+    if (this.submitting || this.success) return
     this.error = null
     let emailF = this.renderRoot.getElementById('email')
-    if (!emailF.reportValidity()) {
+    if (!emailF || !emailF.reportValidity()) {
       return
     }
-    let email = emailF.value.trim().toLowerCase()
+    this.submitting = true
     try {
+      let email = emailF.value.trim().toLowerCase()
       let r = await api(`${this.baseURL}/email/start`, {
         method: 'POST',
         body: { email: email, afterLoginHref: this.afterLoginHref },
@@ -238,6 +238,8 @@ export class SignIn extends LitElement {
     } catch (e) {
       console.error(e)
       this.error = e
+    } finally {
+      this.submitting = false
     }
   }
 
