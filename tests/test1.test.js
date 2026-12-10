@@ -56,6 +56,12 @@ test('signin page renders centered layout and starter component', async () => {
   const compCode = await compRes.text()
   expect(compCode).toContain("customElements.define('sign-in', SignIn)")
   expect(compCode).toContain('md-card')
+  expect(compCode).toContain('Check your email')
+  expect(compCode).toContain('mark_email_unread')
+  expect(compCode).toContain('Verify &amp; Sign In')
+  expect(compCode).toContain('resendEmail')
+  expect(compCode).toContain('resetEmailForm')
+  expect(compCode).toContain('md-divider')
 })
 
 test('styles define white card on off-white background', async () => {
