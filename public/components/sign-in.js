@@ -2,6 +2,8 @@ import { html, css, LitElement } from 'lit'
 import 'material/buttons/button.js'
 import 'material/text/text-field.js'
 import 'material/card/card.js'
+import 'material/icon/icon.js'
+import 'material/divider/divider.js'
 import { api } from 'api'
 import state from 'state'
 import { startRegistration, startAuthentication } from 'passkeys/public/js/auth.js'
@@ -14,26 +16,271 @@ export class SignIn extends LitElement {
     css`
       :host {
         display: block;
-        width: 100%;
-        max-width: 400px;
+        inline-size: 100%;
+        max-inline-size: 420px;
+        container-type: inline-size;
+        --_success-color: var(--success-color, #1b5e20);
       }
+
+      @media (prefers-color-scheme: dark) {
+        :host {
+          --_success-color: var(--success-color, #81c784);
+        }
+      }
+
+      .signin-card {
+        box-sizing: border-box;
+        padding-block: 28px;
+        padding-inline: 24px;
+      }
+
       .divider {
         display: flex;
         align-items: center;
         text-align: center;
         margin: 8px 0;
       }
+
       .divider::before,
       .divider::after {
         content: '';
         flex: 1;
         border-bottom: 1px solid var(--md-sys-color-outline-variant, #ccc);
       }
+
       .divider:not(:empty)::before {
         margin-right: 0.75em;
       }
+
       .divider:not(:empty)::after {
         margin-left: 0.75em;
+      }
+
+      .error-banner {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        inline-size: 100%;
+        box-sizing: border-box;
+        padding-block: 10px;
+        padding-inline: 12px;
+        border-radius: 12px;
+        background: var(--md-sys-color-error-container, #ffdad6);
+        color: var(--md-sys-color-on-error-container, #93000a);
+        font-size: 0.875rem;
+        line-height: 1.45;
+        text-align: start;
+      }
+
+      .error-banner md-icon {
+        font-size: 18px;
+        flex-shrink: 0;
+        margin-block-start: 1px;
+      }
+
+      .status-view {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 12px;
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .status-view {
+          animation: statusFadeIn 0.24s ease-out;
+        }
+      }
+
+      @keyframes statusFadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(6px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .icon-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        inline-size: 60px;
+        block-size: 60px;
+        border-radius: 18px;
+        background: color-mix(in oklab, var(--md-sys-color-primary, #6200ea) 12%, var(--md-sys-color-surface, #ffffff));
+        color: var(--md-sys-color-primary, #6200ea);
+        border: 1px solid color-mix(in oklab, var(--md-sys-color-primary, #6200ea) 22%, transparent);
+        flex-shrink: 0;
+      }
+
+      .icon-badge.tone-success {
+        background: color-mix(in oklab, var(--_success-color) 13%, var(--md-sys-color-surface, #ffffff));
+        color: var(--_success-color);
+        border-color: color-mix(in oklab, var(--_success-color) 26%, transparent);
+      }
+
+      .icon-badge md-icon {
+        font-size: 30px;
+      }
+
+      .status-title {
+        margin: 2px 0 0;
+        font-size: 1.35rem;
+        line-height: 1.3;
+        font-weight: 600;
+        letter-spacing: -0.015em;
+        color: var(--md-sys-color-on-surface, #181c20);
+        outline: none;
+      }
+
+      .status-title:focus-visible {
+        outline: 2px solid var(--md-sys-color-primary, #6200ea);
+        outline-offset: 4px;
+        border-radius: 6px;
+      }
+
+      .status-copy {
+        margin: 0;
+        font-size: 0.94rem;
+        line-height: 1.55;
+        color: var(--md-sys-color-on-surface-variant, #42474e);
+        max-inline-size: 34ch;
+        text-wrap: pretty;
+      }
+
+      .email-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        max-inline-size: 100%;
+        box-sizing: border-box;
+        padding-block: 7px;
+        padding-inline: 14px;
+        border-radius: 999px;
+        background: var(--md-sys-color-surface-container-low, #f1f4f9);
+        border: 1px solid var(--md-sys-color-outline-variant, #c2c7ce);
+        color: var(--md-sys-color-on-surface, #181c20);
+        font-size: 0.9rem;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+      }
+
+      .email-pill md-icon {
+        font-size: 17px;
+        color: var(--md-sys-color-primary, #6200ea);
+        flex-shrink: 0;
+      }
+
+      .resent-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding-block: 5px;
+        padding-inline: 12px;
+        border-radius: 999px;
+        background: color-mix(in oklab, var(--_success-color) 12%, var(--md-sys-color-surface, #ffffff));
+        color: var(--_success-color);
+        border: 1px solid color-mix(in oklab, var(--_success-color) 24%, transparent);
+        font-size: 0.82rem;
+        font-weight: 500;
+      }
+
+      .resent-pill md-icon {
+        font-size: 16px;
+      }
+
+      .dev-verify-box {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        inline-size: 100%;
+        box-sizing: border-box;
+        margin-block-start: 4px;
+        padding: 14px;
+        border-radius: 14px;
+        background: color-mix(
+          in oklab,
+          var(--md-sys-color-primary-container, #cce5ff) 30%,
+          var(--md-sys-color-surface, #ffffff)
+        );
+        border: 1px solid
+          color-mix(in oklab, var(--md-sys-color-primary, #6200ea) 24%, var(--md-sys-color-outline-variant, #c2c7ce));
+      }
+
+      .dev-verify-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px 10px;
+      }
+
+      .dev-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding-block: 2px;
+        padding-inline: 8px;
+        border-radius: 999px;
+        background: var(--md-sys-color-secondary-container, #efdbff);
+        color: var(--md-sys-color-on-secondary-container, #553b71);
+        font-size: 0.72rem;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+      }
+
+      .dev-badge md-icon {
+        font-size: 14px;
+      }
+
+      .dev-caption {
+        font-size: 0.78rem;
+        color: var(--md-sys-color-on-surface-variant);
+      }
+
+      .status-divider {
+        inline-size: 100%;
+        margin-block: 4px 0;
+      }
+
+      .status-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        inline-size: 100%;
+      }
+
+      @container (max-width: 320px) {
+        .status-actions {
+          flex-direction: column;
+        }
+        .status-actions md-button {
+          inline-size: 100%;
+        }
+      }
+
+      .spam-tip {
+        margin: 0;
+        font-size: 0.8rem;
+        line-height: 1.45;
+        color: var(--md-sys-color-on-surface-variant);
+      }
+
+      @media (forced-colors: active) {
+        .icon-badge,
+        .email-pill,
+        .resent-pill,
+        .dev-verify-box,
+        .error-banner {
+          border: 1px solid CanvasText;
+        }
       }
     `,
   ]
@@ -47,6 +294,10 @@ export class SignIn extends LitElement {
     error: { type: Object },
     success: { type: Object },
     submitting: { type: Boolean },
+    submittedEmail: { type: String, state: true },
+    resending: { type: Boolean, state: true },
+    resendCooldown: { type: Number, state: true },
+    resentNotice: { type: Boolean, state: true },
   }
 
   constructor() {
@@ -59,6 +310,11 @@ export class SignIn extends LitElement {
     this.error = null
     this.success = null
     this.submitting = false
+    this.submittedEmail = ''
+    this.resending = false
+    this.resendCooldown = 0
+    this.resentNotice = false
+    this._cooldownTimer = null
   }
 
   connectedCallback() {
@@ -77,6 +333,31 @@ export class SignIn extends LitElement {
       }
     }
     this.checkCapabilities()
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback()
+    this.clearResendCooldown()
+  }
+
+  clearResendCooldown() {
+    if (this._cooldownTimer) {
+      clearInterval(this._cooldownTimer)
+      this._cooldownTimer = null
+    }
+    this.resendCooldown = 0
+  }
+
+  startResendCooldown(seconds = 15) {
+    this.clearResendCooldown()
+    this.resendCooldown = seconds
+    this._cooldownTimer = setInterval(() => {
+      if (this.resendCooldown <= 1) {
+        this.clearResendCooldown()
+      } else {
+        this.resendCooldown -= 1
+      }
+    }, 1000)
   }
 
   async checkCapabilities() {
@@ -102,58 +383,197 @@ export class SignIn extends LitElement {
     }
   }
 
+  renderError() {
+    if (!this.error) return ''
+    return html`
+      <div class="error-banner" role="alert">
+        <md-icon aria-hidden="true">error</md-icon>
+        <span>${this.error.message}</span>
+      </div>
+    `
+  }
+
+  renderEmailSent() {
+    const email = this.submittedEmail
+    return html`
+      <md-card class="signin-card w100">
+        <div class="status-view">
+          ${this.renderError()}
+          <div class="icon-badge" aria-hidden="true">
+            <md-icon>mark_email_unread</md-icon>
+          </div>
+
+          <h2 class="status-title" tabindex="-1">Check your email</h2>
+
+          <div role="status" aria-live="polite" aria-atomic="false" class="flex col aic g12 w100">
+            <p class="status-copy">
+              ${email ? 'We sent a one-time sign-in link to' : this.success.message || 'Check your email to continue.'}
+            </p>
+            ${
+              email
+                ? html`
+                    <div class="email-pill">
+                      <md-icon aria-hidden="true">mail</md-icon>
+                      <span>${email}</span>
+                    </div>
+                  `
+                : ''
+            }
+            <p class="status-copy">Open the link in your email to finish signing in. It expires in 1 hour.</p>
+            ${
+              this.resentNotice
+                ? html`
+                    <div class="resent-pill">
+                      <md-icon aria-hidden="true">check_circle</md-icon>
+                      <span>New sign-in link sent</span>
+                    </div>
+                  `
+                : ''
+            }
+          </div>
+          ${
+            this.success.link
+              ? html`
+                  <div class="dev-verify-box">
+                    <div class="dev-verify-header">
+                      <span class="dev-badge">
+                        <md-icon aria-hidden="true">terminal</md-icon>
+                        Local dev
+                      </span>
+                      <span class="dev-caption">Email delivery is simulated locally</span>
+                    </div>
+                    <md-button class="w100" color="filled" href="${this.success.link}">
+                      <md-icon slot="icon" aria-hidden="true">verified_user</md-icon>
+                      Verify &amp; Sign In
+                    </md-button>
+                  </div>
+                `
+              : ''
+          }
+
+          <md-divider class="status-divider"></md-divider>
+
+          <div class="status-actions">
+            ${
+              email
+                ? html`
+                    <md-button
+                      type="button"
+                      color="tonal"
+                      ?disabled=${this.resending || this.resendCooldown > 0}
+                      @click=${this.resendEmail}>
+                      <md-icon slot="icon" aria-hidden="true">refresh</md-icon>
+                      ${
+                        this.resending
+                          ? 'Sending...'
+                          : this.resendCooldown > 0
+                            ? `Resend in ${this.resendCooldown}s`
+                            : 'Resend link'
+                      }
+                    </md-button>
+                  `
+                : ''
+            }
+            <md-button type="button" color="text" ?disabled=${this.resending} @click=${this.resetEmailForm}>
+              <md-icon slot="icon" aria-hidden="true">arrow_back</md-icon>
+              Different email
+            </md-button>
+          </div>
+
+          <p class="spam-tip">Didn't receive it? Check your spam or junk folder.</p>
+        </div>
+      </md-card>
+    `
+  }
+
+  renderGenericSuccess() {
+    const title = this.success.title || 'Success'
+    const icon = this.success.icon || 'check_circle'
+    const continueHref = this.success.continueHref
+    const continueLabel = this.success.continueLabel || 'Continue to dashboard'
+    return html`
+      <md-card class="signin-card w100">
+        <div class="status-view" role="status" aria-live="polite">
+          <div class="icon-badge tone-success" aria-hidden="true">
+            <md-icon>${icon}</md-icon>
+          </div>
+          <h2 class="status-title" tabindex="-1">${title}</h2>
+          <p class="status-copy">${this.success.message}</p>
+          ${
+            this.success.link
+              ? html`
+                  <md-button class="w100 mt8" color="filled" href="${this.success.link}">Click to verify</md-button>
+                `
+              : ''
+          }
+          ${
+            continueHref
+              ? html`
+                  <md-button class="w100 mt8" color="filled" href="${continueHref}">
+                    <md-icon slot="icon" aria-hidden="true">arrow_forward</md-icon>
+                    ${continueLabel}
+                  </md-button>
+                `
+              : ''
+          }
+        </div>
+      </md-card>
+    `
+  }
+
   render() {
-    let err = ''
-    if (this.error) {
-      err = html`<div class="error mb16" role="alert">${this.error.message}</div>`
-    }
+    const err = this.renderError()
 
     if (this.success) {
-      return html`
-        <md-card class="p24 w100" style="box-sizing: border-box;">
-          <div class="success" role="status">
-            ${this.success.message}
-            ${this.success.link ? html`<br /><br /><a href="${this.success.link}">Click to verify</a>` : ''}
-          </div>
-        </md-card>
-      `
+      if (this.success.kind === 'email' || (!this.success.kind && this.submittedEmail)) {
+        return this.renderEmailSent()
+      }
+      return this.renderGenericSuccess()
     }
 
     if (this.isLoggedIn()) {
       if (!this.capable) {
         return html`
-          <md-card class="p24 w100" style="box-sizing: border-box;">
-            <div class="flex col g16 aic tac">
+          <md-card class="signin-card w100">
+            <div class="status-view">
               ${err}
-              <div>
-                You are signed in.<br /><br />
-                <a href="${this.afterLoginHref}">Continue to dashboard</a>.
+              <div class="icon-badge tone-success" aria-hidden="true">
+                <md-icon>check_circle</md-icon>
               </div>
+              <h2 class="status-title">You're signed in</h2>
+              <p class="status-copy">Your session is active and ready to go.</p>
+              <md-button class="w100 mt8" color="filled" href="${this.afterLoginHref}">
+                <md-icon slot="icon" aria-hidden="true">arrow_forward</md-icon>
+                Continue to dashboard
+              </md-button>
             </div>
           </md-card>
         `
       }
 
       return html`
-        <md-card class="p24 w100" style="box-sizing: border-box;">
-          <div class="flex col g16 aic tac">
+        <md-card class="signin-card w100">
+          <div class="status-view">
             ${err}
-            ${
-              this.hasPasskey
-                ? html`
-                    <div>
-                      You already have a passkey.<br /><br />
-                      <a href="${this.afterLoginHref}">Continue to dashboard</a>.
-                    </div>
-                  `
-                : html`
-                    <div>
-                      <a href="${this.afterLoginHref}">Skip this and create passkey later</a>
-                    </div>
-                  `
-            }
-            <div>
-              <md-button type="button" @click=${this.createPasskey}>Create Passkey</md-button>
+            <div class="icon-badge" aria-hidden="true">
+              <md-icon>passkey</md-icon>
+            </div>
+            <h2 class="status-title">${this.hasPasskey ? 'Passkey ready' : 'Add a passkey'}</h2>
+            <p class="status-copy">
+              ${
+                this.hasPasskey
+                  ? 'You already have a passkey set up. You can add another device or continue to your dashboard.'
+                  : 'Sign in faster and more securely next time using Touch ID, Face ID, or your device PIN.'
+              }
+            </p>
+            <div class="flex col g8 w100 mt8">
+              <md-button type="button" color="filled" class="w100" @click=${this.createPasskey}>
+                <md-icon slot="icon" aria-hidden="true">passkey</md-icon>
+                ${this.hasPasskey ? 'Add another passkey' : 'Create Passkey'}
+              </md-button>
+              <md-button color="text" class="w100" href="${this.afterLoginHref}">
+                ${this.hasPasskey ? 'Continue to dashboard' : 'Skip for now'}
+              </md-button>
             </div>
           </div>
         </md-card>
@@ -161,7 +581,7 @@ export class SignIn extends LitElement {
     }
 
     return html`
-      <md-card class="p24 w100" style="box-sizing: border-box;">
+      <md-card class="signin-card w100">
         <form id="signin-form" class="w100" @submit=${this.emailStart}>
           <div class="flex col g16">
             ${err}
@@ -234,12 +654,54 @@ export class SignIn extends LitElement {
         method: 'POST',
         body: { email: email, afterLoginHref: this.afterLoginHref },
       })
-      this.success = r
+      this.submittedEmail = email
+      this.resentNotice = false
+      this.success = { ...r, kind: 'email' }
+      await this.updateComplete
+      this.renderRoot.querySelector('.status-title')?.focus()
     } catch (e) {
       console.error(e)
       this.error = e
     } finally {
       this.submitting = false
+    }
+  }
+
+  async resendEmail() {
+    if (this.resending || this.resendCooldown > 0 || !this.submittedEmail) return
+    this.error = null
+    this.resending = true
+    this.resentNotice = false
+    try {
+      let r = await api(`${this.baseURL}/email/start`, {
+        method: 'POST',
+        body: { email: this.submittedEmail, afterLoginHref: this.afterLoginHref },
+      })
+      if (!this.isConnected) return
+      this.success = { ...r, kind: 'email' }
+      this.resentNotice = true
+      this.startResendCooldown(15)
+    } catch (e) {
+      console.error(e)
+      this.error = e
+    } finally {
+      this.resending = false
+    }
+  }
+
+  async resetEmailForm() {
+    this.clearResendCooldown()
+    this.success = null
+    this.error = null
+    this.resentNotice = false
+    await this.updateComplete
+    let emailF = this.renderRoot.getElementById('email')
+    if (emailF) {
+      if (this.submittedEmail) {
+        emailF.value = this.submittedEmail
+      }
+      await emailF.updateComplete
+      emailF.focus()
     }
   }
 
@@ -279,9 +741,14 @@ export class SignIn extends LitElement {
       if (!r.verified) {
         this.error = { message: 'Not verified' }
       } else {
-        this.success = { message: 'You signed in with a passkey!' }
+        this.success = {
+          kind: 'passkey-signin',
+          icon: 'check_circle',
+          title: 'Signed in',
+          message: 'You signed in with a passkey. Redirecting you now...',
+        }
+        window.location.href = this.afterLoginHref || '/'
       }
-      window.location.href = this.afterLoginHref || '/'
     } catch (e) {
       console.error(e)
       if (!(e.message?.includes('autofill') || e.message?.includes('autocomplete'))) {
@@ -328,10 +795,15 @@ export class SignIn extends LitElement {
         this.error = { message: 'Not verified' }
       } else {
         this.success = {
-          message: html`Passkey created! Next time you can sign in with it. <br /><br /><a href="${this.afterLoginHref}"
-              >Continue to dashboard</a
-            >`,
+          kind: 'passkey-created',
+          icon: 'passkey',
+          title: 'Passkey created',
+          message: 'Next time you can sign in instantly with your passkey.',
+          continueHref: this.afterLoginHref || '/',
+          continueLabel: 'Continue to dashboard',
         }
+        await this.updateComplete
+        this.renderRoot.querySelector('.status-title')?.focus()
       }
     } catch (e) {
       console.error(e)
