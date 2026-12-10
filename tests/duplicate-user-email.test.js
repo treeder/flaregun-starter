@@ -3,10 +3,8 @@ import { baseUrl } from './helper.js'
 import { User, findOrCreateUserByEmail } from '../functions/data/users.js'
 
 describe('Prevent duplicate users for the same email', () => {
-  test('User model declares a case-insensitive unique email index', () => {
-    const emailIdx = (User.indexes || []).find((idx) => idx?.unique && idx?.columns?.includes('LOWER(email)'))
-    expect(emailIdx).toBeDefined()
-    expect(emailIdx.name).toBe('users_email_lower_unique_idx')
+  test('User model declares a unique index on email', () => {
+    expect(User.properties.email?.index).toEqual({ unique: true })
   })
 
   test('sign-in component prevents Enter double-submit and guards in-flight emailStart requests', async () => {

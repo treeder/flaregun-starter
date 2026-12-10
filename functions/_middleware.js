@@ -38,7 +38,7 @@ export async function wrap(c) {
         }
 
         const rawEmail = user?.email || sess?.email || kvUser?.email || (sess.userId.includes('@') ? sess.userId : null)
-        const email = rawEmail ? String(rawEmail).trim().toLowerCase() : null
+        const email = rawEmail ? String(rawEmail).trim().toLowerCase() || null : null
 
         if (!user && email) {
           user = await findUserByEmail(c.data.d1, email)
