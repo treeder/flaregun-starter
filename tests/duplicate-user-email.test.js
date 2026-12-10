@@ -1,10 +1,93 @@
 import { describe, test, expect } from 'vitest'
+import { DatabaseSync } from 'node:sqlite'
+import { D1 } from 'flaregun/d1.js'
+import { Migrations } from 'migrations'
 import { baseUrl } from './helper.js'
-import { User, findOrCreateUserByEmail } from '../functions/data/users.js'
+import { User, findUserByEmail, findOrCreateUserByEmail } from '../functions/data/users.js'
+
+function createInMemoryD1() {
+  const sqlite = new DatabaseSync(':memory:')
+  const queries = []
+  const binding = {
+    prepare(sql) {
+      let boundParams = []
+      const stmt = sqlite.prepare(sql)
+      return {
+        bind(...params) {
+          boundParams = params
+          return this
+        },
+        async first(colName) {
+          queries.push({ sql, params: [...boundParams] })
+          const row = stmt.get(...boundParams)
+          if (!row) return null
+          return colName ? row[colName] : { ...row }
+        },
+        async all() {
+          queries.push({ sql, params: [...boundParams] })
+          const rows = stmt.all(...boundParams).map((r) => ({ ...r }))
+          return { results: rows }
+        },
+        async run() {
+          const upper = sql.trim().toUpperCase()
+          if (upper.startsWith('PRAGMA') || upper.startsWith('SELECT') || upper.startsWith('EXPLAIN')) {
+            const rows = stmt.all(...boundParams).map((r) => ({ ...r }))
+            return { results: rows }
+          }
+          const info = stmt.run(...boundParams)
+          return { success: true, meta: info, results: [] }
+        },
+      }
+    },
+  }
+  return { sqlite, queries, d1: new D1(binding, { retries: 0 }) }
+}
 
 describe('Prevent duplicate users for the same email', () => {
-  test('User model declares a unique index on email', () => {
-    expect(User.properties.email?.index).toEqual({ unique: true })
+  test('User model declares a partial unique index on non-empty email', () => {
+    expect(User.properties.email?.index).toEqual({
+      unique: true,
+      where: "email IS NOT NULL AND email != ''",
+    })
+  })
+
+  test('partial unique index allows multiple null and empty emails while preventing duplicate non-empty emails', async () => {
+    const { sqlite, queries, d1 } = createInMemoryD1()
+    try {
+      const migrations = new Migrations(d1, [User])
+      await migrations.run()
+
+      // Multiple users with null or empty-string emails should be allowed
+      await d1.insert(User, { id: 'u-null-1', email: null, name: 'Null One' })
+      await d1.insert(User, { id: 'u-null-2', email: null, name: 'Null Two' })
+      await d1.insert(User, { id: 'u-empty-1', email: '', name: 'Empty One' })
+      await d1.insert(User, { id: 'u-empty-2', email: '', name: 'Empty Two' })
+
+      const allBlank = await d1.all(User)
+      expect(allBlank).toHaveLength(4)
+
+      // Non-empty email must still enforce uniqueness
+      await d1.insert(User, { id: 'u-alice-1', email: 'alice@example.com', name: 'Alice' })
+      await expect(
+        d1.insert(User, { id: 'u-alice-2', email: 'alice@example.com', name: 'Alice Duplicate' }),
+      ).rejects.toThrow(/UNIQUE/i)
+
+      // findUserByEmail should return null for blank/missing emails and find non-empty emails
+      expect(await findUserByEmail(d1, '')).toBeNull()
+      expect(await findUserByEmail(d1, '   ')).toBeNull()
+      expect(await findUserByEmail(d1, null)).toBeNull()
+
+      queries.length = 0
+      const found = await findUserByEmail(d1, 'Alice@Example.com')
+      expect(found?.id).toBe('u-alice-1')
+      expect(queries).toHaveLength(1)
+
+      // Verify the actual query emitted by findUserByEmail hits the partial index (not a full table scan)
+      const plan = sqlite.prepare(`EXPLAIN QUERY PLAN ${queries[0].sql}`).all(...queries[0].params)
+      expect(plan.map((r) => r.detail).join('\n')).toContain('USING INDEX users_email_idx')
+    } finally {
+      sqlite.close()
+    }
   })
 
   test('sign-in component prevents Enter double-submit and guards in-flight emailStart requests', async () => {

@@ -17,7 +17,10 @@ export class User {
     },
     email: {
       type: String,
-      index: { unique: true },
+      index: {
+        unique: true,
+        where: "email IS NOT NULL AND email != ''",
+      },
     },
     age: {
       type: Number,
@@ -37,7 +40,13 @@ export async function findUserByEmail(d1, email) {
     .toLowerCase()
   if (!normalized) return null
 
-  const direct = await d1.first(User, { where: { email: normalized } })
+  const direct = await d1.first(User, {
+    where: [
+      ['email', '=', normalized],
+      ['email', 'IS NOT NULL'],
+      ['email', '!=', ''],
+    ],
+  })
   if (direct) return direct
 
   const canPrepare = typeof d1.prepare === 'function' && (!('db' in d1) || typeof d1.db?.prepare === 'function')
