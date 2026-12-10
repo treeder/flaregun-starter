@@ -7,7 +7,7 @@ import { timer } from 'flaregun/middleware/timer.js'
 
 import { getSession } from 'passkeys/src/sessions.js'
 import { extractApiKeyToken, hasApiKeyScope, resolveApiKey } from './data/apiKeys.js'
-import { User, findUserByEmail } from './data/users.js'
+import { User, findOrCreateUserByEmail } from './data/users.js'
 
 export async function wrap(c) {
   await initRequest(c)
@@ -40,19 +40,28 @@ export async function wrap(c) {
         const rawEmail = user?.email || sess?.email || kvUser?.email || (sess.userId.includes('@') ? sess.userId : null)
         const email = rawEmail ? String(rawEmail).trim().toLowerCase() || null : null
 
-        if (!user && email) {
-          user = await findUserByEmail(c.data.d1, email)
-        }
-
         if (!user) {
-          user = { id: sess.userId, email }
-          try {
-            await c.data.d1.insert(User, user)
-          } catch (e) {}
+          if (email) {
+            const result = await findOrCreateUserByEmail(c.data.d1, email, { id: sess.userId })
+            user = result.user
+          } else {
+            user = { id: sess.userId, email: null }
+            try {
+              const inserted = await c.data.d1.insert(User, user)
+              user = inserted?.object || user
+            } catch (e) {
+              const existing = await c.data.d1.get(User, sess.userId)
+              if (existing) {
+                user = existing
+              } else {
+                throw e
+              }
+            }
+          }
         } else if (!user.email && email) {
-          user.email = email
           try {
             await c.data.d1.update(User, user.id, { email })
+            user.email = email
           } catch (e) {}
         }
         c.data.user = user

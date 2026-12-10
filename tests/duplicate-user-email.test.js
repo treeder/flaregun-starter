@@ -169,4 +169,48 @@ describe('Prevent duplicate users for the same email', () => {
     expect(result.created).toBe(false)
     expect(result.user).toEqual(winningUser)
   })
+
+  test('findOrCreateUserByEmail recovers when UNIQUE appears only in err.cause.message', async () => {
+    const winningUser = { id: 'winner-cause', email: 'cause@example.com', name: 'cause' }
+    let firstLookupCalls = 0
+    const mockD1 = {
+      async first() {
+        firstLookupCalls++
+        return firstLookupCalls === 1 ? null : winningUser
+      },
+      async insert() {
+        throw new Error('D1_ERROR', {
+          cause: new Error('UNIQUE constraint failed: users.email'),
+        })
+      },
+    }
+
+    const result = await findOrCreateUserByEmail(mockD1, 'Cause@Example.com', { name: 'cause' })
+    expect(result.created).toBe(false)
+    expect(result.user).toEqual(winningUser)
+  })
+
+  test('findOrCreateUserByEmail rethrows non-UNIQUE constraint and transient DB errors', async () => {
+    const nonUniqueErrors = [
+      new Error('D1_ERROR: NOT NULL constraint failed: users.id'),
+      new Error('D1_ERROR: CHECK constraint failed: users'),
+      new Error('D1_ERROR: database is locked'),
+    ]
+
+    for (const dbErr of nonUniqueErrors) {
+      let lookupCalls = 0
+      const mockD1 = {
+        async first() {
+          lookupCalls++
+          return null
+        },
+        async insert() {
+          throw dbErr
+        },
+      }
+
+      await expect(findOrCreateUserByEmail(mockD1, 'fail@example.com', { name: 'fail' })).rejects.toThrow(dbErr.message)
+      expect(lookupCalls).toBe(1)
+    }
+  })
 })

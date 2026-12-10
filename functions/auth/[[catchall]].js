@@ -2,7 +2,7 @@ import { Passkeys } from 'passkeys'
 import { APIError } from 'api'
 import { hostURL, domainLevels } from '../utils.js'
 import { isoBase64URL } from '@simplewebauthn/server/helpers'
-import { User, findOrCreateUserByEmail } from '../data/users.js'
+import { findOrCreateUserByEmail } from '../data/users.js'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
