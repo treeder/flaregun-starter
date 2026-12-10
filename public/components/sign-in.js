@@ -19,6 +19,13 @@ export class SignIn extends LitElement {
         inline-size: 100%;
         max-inline-size: 420px;
         container-type: inline-size;
+        --_success-color: var(--success-color, #1b5e20);
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :host {
+          --_success-color: var(--success-color, #81c784);
+        }
       }
 
       .signin-card {
@@ -110,9 +117,9 @@ export class SignIn extends LitElement {
       }
 
       .icon-badge.tone-success {
-        background: color-mix(in oklab, var(--success-color, #2e7d32) 13%, var(--md-sys-color-surface, #ffffff));
-        color: var(--success-color, #2e7d32);
-        border-color: color-mix(in oklab, var(--success-color, #2e7d32) 26%, transparent);
+        background: color-mix(in oklab, var(--_success-color) 13%, var(--md-sys-color-surface, #ffffff));
+        color: var(--_success-color);
+        border-color: color-mix(in oklab, var(--_success-color) 26%, transparent);
       }
 
       .icon-badge md-icon {
@@ -175,9 +182,9 @@ export class SignIn extends LitElement {
         padding-block: 5px;
         padding-inline: 12px;
         border-radius: 999px;
-        background: color-mix(in oklab, var(--success-color, #2e7d32) 12%, var(--md-sys-color-surface, #ffffff));
-        color: var(--success-color, #2e7d32);
-        border: 1px solid color-mix(in oklab, var(--success-color, #2e7d32) 24%, transparent);
+        background: color-mix(in oklab, var(--_success-color) 12%, var(--md-sys-color-surface, #ffffff));
+        color: var(--_success-color);
+        border: 1px solid color-mix(in oklab, var(--_success-color) 24%, transparent);
         font-size: 0.82rem;
         font-weight: 500;
       }
@@ -398,7 +405,7 @@ export class SignIn extends LitElement {
 
           <h2 class="status-title" tabindex="-1">Check your email</h2>
 
-          <div role="status" aria-live="polite" class="flex col aic g12 w100">
+          <div role="status" aria-live="polite" aria-atomic="false" class="flex col aic g12 w100">
             <p class="status-copy">
               ${email ? 'We sent a one-time sign-in link to' : this.success.message || 'Check your email to continue.'}
             </p>
@@ -413,18 +420,17 @@ export class SignIn extends LitElement {
                 : ''
             }
             <p class="status-copy">Open the link in your email to finish signing in. It expires in 1 hour.</p>
+            ${
+              this.resentNotice
+                ? html`
+                    <div class="resent-pill">
+                      <md-icon aria-hidden="true">check_circle</md-icon>
+                      <span>New sign-in link sent</span>
+                    </div>
+                  `
+                : ''
+            }
           </div>
-
-          ${
-            this.resentNotice
-              ? html`
-                  <div class="resent-pill" role="status" aria-live="polite">
-                    <md-icon aria-hidden="true">check_circle</md-icon>
-                    <span>New sign-in link sent</span>
-                  </div>
-                `
-              : ''
-          }
           ${
             this.success.link
               ? html`
@@ -671,6 +677,7 @@ export class SignIn extends LitElement {
         method: 'POST',
         body: { email: this.submittedEmail, afterLoginHref: this.afterLoginHref },
       })
+      if (!this.isConnected) return
       this.success = { ...r, kind: 'email' }
       this.resentNotice = true
       this.startResendCooldown(15)
@@ -740,8 +747,8 @@ export class SignIn extends LitElement {
           title: 'Signed in',
           message: 'You signed in with a passkey. Redirecting you now...',
         }
+        window.location.href = this.afterLoginHref || '/'
       }
-      window.location.href = this.afterLoginHref || '/'
     } catch (e) {
       console.error(e)
       if (!(e.message?.includes('autofill') || e.message?.includes('autocomplete'))) {

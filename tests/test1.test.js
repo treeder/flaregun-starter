@@ -47,6 +47,7 @@ test('signin page renders centered layout and starter component', async () => {
   expect(res.status).toBe(200)
   const html = await res.text()
   expect(html).toContain('Sign In - Flaregun')
+  expect(html).toContain('<h1 class="headline-medium mb24"')
   expect(html).toContain('flex col aic jcc')
   expect(html).toContain('/components/sign-in.js')
   expect(html).toContain('<sign-in baseURL="/auth" afterLoginHref="/"></sign-in>')
@@ -77,11 +78,13 @@ test('styles define white card on off-white background', async () => {
   expect(lightText).toContain('--md-sys-color-background: #f8f9fa')
   expect(lightText).toContain('--md-sys-color-surface: #ffffff')
   expect(lightText).toContain('--md-card-container-color: #ffffff')
+  expect(lightText).toContain('--success-color: #1b5e20')
 
   const darkRes = await fetch(`${baseUrl}/css/dark.css`)
   expect(darkRes.status).toBe(200)
   const darkText = await darkRes.text()
   expect(darkText).toContain('--md-card-container-color: rgb(18 18 18)')
+  expect(darkText).toContain('--success-color: #81c784')
 })
 
 test('navbar includes padding for demo', async () => {
