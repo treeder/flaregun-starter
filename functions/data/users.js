@@ -28,6 +28,14 @@ export class User {
       type: Object,
     },
   }
+  static indexes = [
+    {
+      name: 'users_email_lower_unique_idx',
+      columns: ['LOWER(email)'],
+      unique: true,
+      where: "email IS NOT NULL AND TRIM(email) != ''",
+    },
+  ]
 }
 
 export async function findUserByEmail(d1, email) {

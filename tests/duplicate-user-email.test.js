@@ -1,8 +1,14 @@
 import { describe, test, expect } from 'vitest'
 import { baseUrl } from './helper.js'
-import { findOrCreateUserByEmail } from '../functions/data/users.js'
+import { User, findOrCreateUserByEmail } from '../functions/data/users.js'
 
 describe('Prevent duplicate users for the same email', () => {
+  test('User model declares a case-insensitive unique email index', () => {
+    const emailIdx = (User.indexes || []).find((idx) => idx?.unique && idx?.columns?.includes('LOWER(email)'))
+    expect(emailIdx).toBeDefined()
+    expect(emailIdx.name).toBe('users_email_lower_unique_idx')
+  })
+
   test('sign-in component prevents Enter double-submit and guards in-flight emailStart requests', async () => {
     const res = await fetch(`${baseUrl}/components/sign-in.js`)
     expect(res.status).toBe(200)
