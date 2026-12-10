@@ -16,12 +16,12 @@ on:
 
 jobs:
   review:
-    # Run on non-draft PRs without <!-- skip-ci-review -->, OR on issue comment starting with /gemini-review or /review by repo owners/members
+    # Run on non-draft PRs without <!-- skip-review -->, OR on issue comment starting with /gemini-review or /review by repo owners/members
     if: |
       (
         github.event_name == 'pull_request' &&
         !github.event.pull_request.draft &&
-        !contains(github.event.pull_request.body || '', '<!-- skip-ci-review -->')
+        !contains(github.event.pull_request.body || '', '<!-- skip-review -->')
       ) ||
       (
         github.event_name == 'issue_comment' &&
