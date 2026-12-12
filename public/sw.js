@@ -12,7 +12,7 @@ const PRECACHE_URLS = [
   '/css/dark.css',
 ]
 
-const BYPASS_EXACT = ['/auth', '/mcp', '/signout']
+const BYPASS_EXACT = ['/auth', '/v1', '/mcp', '/signout']
 const BYPASS_PREFIXES = ['/auth/', '/v1/', '/mcp/', '/signout/', '/r2/', '/@', '/__vite', '/node_modules/']
 
 const STALE_WHILE_REVALIDATE_PREFIXES = ['/images/']

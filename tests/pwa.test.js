@@ -241,6 +241,7 @@ test('service worker handles lifecycle, bypasses dynamic routes, falls back offl
   const bypassedUrls = [
     'https://example.com/auth',
     'https://example.com/auth/email/start',
+    'https://example.com/v1',
     'https://example.com/v1/products',
     'https://example.com/mcp',
     'https://example.com/mcp/sse',
@@ -282,4 +283,35 @@ test('service worker handles lifecycle, bypasses dynamic routes, falls back offl
   const cssRes = await cssFetch.responsePromise
   expect(cssRes.status).toBe(200)
   expect(await cssRes.text()).toBe('fresh-css')
+
+  // networkFirst serves cached CSS/JS when offline, and returns 503 when uncached offline
+  const cachedCssFetch = harness.dispatchFetch('https://example.com/css/app.css')
+  expect(await (await cachedCssFetch.responsePromise).text()).toBe('live:/css/app.css')
+
+  networkOnline = false
+  const offlineCssHit = harness.dispatchFetch('https://example.com/css/app.css')
+  const offlineCssHitRes = await offlineCssHit.responsePromise
+  expect(offlineCssHitRes.status).toBe(200)
+  expect(await offlineCssHitRes.text()).toBe('live:/css/app.css')
+
+  const offlineCssMiss = harness.dispatchFetch('https://example.com/css/uncached.css')
+  const offlineCssMissRes = await offlineCssMiss.responsePromise
+  expect(offlineCssMissRes.status).toBe(503)
+
+  // staleWhileRevalidate serves cached image immediately and updates cache in background
+  networkOnline = true
+  let iconVersion = 'icon-v1'
+  const swrHarness = createSwHarness(swCode, {
+    initialCaches: {
+      [harness.cacheName]: { '/images/logo.png': makeBasicResponse(iconVersion) },
+    },
+    fetchImpl: async () => makeBasicResponse(iconVersion),
+  })
+  iconVersion = 'icon-v2'
+  const swrFetch = swrHarness.dispatchFetch('https://example.com/images/logo.png')
+  expect(swrFetch.intercepted).toBe(true)
+  expect(await (await swrFetch.responsePromise).text()).toBe('icon-v1')
+  await swrFetch.waitBackground()
+  const updatedCached = swrHarness.stores.get(harness.cacheName)?.get('/images/logo.png')
+  expect(await updatedCached.text()).toBe('icon-v2')
 })
