@@ -9,7 +9,15 @@ export async function layout(d) {
         <meta charset="utf-8" />
         <title>${escapeHtml(title)}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="theme-color" content="#6200ea" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        <meta name="apple-mobile-web-app-title" content="Flaregun" />
+        <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="icon" href="/images/flaregun2.png" />
+        <link rel="apple-touch-icon" href="/images/icons/apple-touch-icon.png" />
 
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -50,6 +58,7 @@ export async function layout(d) {
         <script type="module">
           import '/components/avatar-menu.js'
           import '/components/cart-drawer.js'
+          import '/js/pwa.js'
           import 'material/divider/divider.js'
           import 'material/icon/icon.js'
         </script>

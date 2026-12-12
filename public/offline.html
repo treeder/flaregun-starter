@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#6200ea" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)" />
+    <title>Offline - Flaregun Starter Kit</title>
+    <link rel="icon" href="/images/flaregun2.png" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f8f9fa;
+        --surface: #ffffff;
+        --on-surface: #181c20;
+        --muted: #42474e;
+        --outline: #c2c7ce;
+        --primary: #6200ea;
+        --on-primary: #ffffff;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #121212;
+          --surface: #1c2024;
+          --on-surface: #e0e2e8;
+          --muted: #c2c7ce;
+          --outline: #42474e;
+          --primary: #bb86fc;
+          --on-primary: #003351;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-block-size: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--on-surface);
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        line-height: 1.5;
+      }
+
+      main {
+        inline-size: min(100%, 420px);
+        padding: 32px 28px;
+        border-radius: 16px;
+        border: 1px solid var(--outline);
+        background: var(--surface);
+        text-align: center;
+      }
+
+      img {
+        inline-size: 64px;
+        block-size: 64px;
+        border-radius: 14px;
+        margin-block-end: 16px;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: 1.5rem;
+        font-weight: 600;
+      }
+
+      p {
+        margin: 0 0 24px;
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+
+      button {
+        appearance: none;
+        border: none;
+        border-radius: 999px;
+        padding: 12px 24px;
+        background: var(--primary);
+        color: var(--on-primary);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      button:focus-visible {
+        outline: 2px solid var(--primary);
+        outline-offset: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/images/icons/icon-192.png" alt="Flaregun" width="64" height="64" />
+      <h1>You&rsquo;re offline</h1>
+      <p>Check your internet connection and try again to load Flaregun Starter Kit.</p>
+      <button type="button" id="retry-btn">Try again</button>
+    </main>
+    <script>
+      document.getElementById('retry-btn')?.addEventListener('click', () => {
+        window.location.reload()
+      })
+      window.addEventListener('online', () => {
+        window.location.reload()
+      })
+    </script>
+  </body>
+</html>

@@ -15,6 +15,7 @@ Out of the box, this includes:
 - material 3 web components
 - email and passkey authentication
 - built-in MCP server (`/mcp`) and scoped API keys (`/settings`)
+- Progressive Web App (PWA) manifest, sized icons, service worker, and offline fallback page
 
 It's easy to add and remove things since it's mostly just standard JavaScript.
 
@@ -88,6 +89,16 @@ See the [D1 docs](https://github.com/treeder/flaregun/blob/main/README.md#d1-sql
 ## Layout
 
 Edit [layout.js](./functions/layout.js) to update the layout of your app.
+
+## Progressive Web App (PWA)
+
+Installable PWA support is configured out of the box with standard web platform files:
+
+- [public/manifest.webmanifest](./public/manifest.webmanifest) — Web App Manifest (`standalone` display, theme/background colors, shortcuts, and `any`/`maskable` PNG icons in [public/images/icons](./public/images/icons)).
+- [public/sw.js](./public/sw.js) — lightweight service worker that precaches shell assets, serves [public/offline.html](./public/offline.html) when offline, caches static assets, and bypasses dynamic API/auth endpoints (`/auth/`, `/v1/`, `/mcp`, `/r2/`).
+- [public/js/pwa.js](./public/js/pwa.js) — registers `/sw.js` from [functions/layout.js](./functions/layout.js).
+
+When branding your own app, replace the icons in `public/images/icons/` and update the app name and colors in `public/manifest.webmanifest` and `functions/layout.js`.
 
 ## Routes
 
