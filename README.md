@@ -95,10 +95,10 @@ Edit [layout.js](./functions/layout.js) to update the layout of your app.
 Installable PWA support is configured out of the box with standard web platform files:
 
 - [public/manifest.webmanifest](./public/manifest.webmanifest) — Web App Manifest (`standalone` display, theme/background colors, shortcuts, and `any`/`maskable` PNG icons in [public/images/icons](./public/images/icons)).
-- [public/sw.js](./public/sw.js) — lightweight service worker that precaches shell assets, serves [public/offline.html](./public/offline.html) when offline, caches static assets, and bypasses dynamic API/auth endpoints (`/auth/`, `/v1/`, `/mcp`, `/r2/`).
+- [public/sw.js](./public/sw.js) — lightweight service worker that precaches shell assets, serves [public/offline.html](./public/offline.html) when offline, caches static assets, and bypasses dynamic API/auth endpoints (`/auth/`, `/v1/`, `/mcp`, `/signout`, `/r2/`).
 - [public/js/pwa.js](./public/js/pwa.js) — registers `/sw.js` from [functions/layout.js](./functions/layout.js).
 
-When branding your own app, replace the icons in `public/images/icons/` and update the app name and colors in `public/manifest.webmanifest` and `functions/layout.js`.
+When branding your own app, replace the icons in `public/images/icons/` and update the app name and colors in `public/manifest.webmanifest`, `functions/layout.js`, and `public/offline.html`.
 
 ## Routes
 

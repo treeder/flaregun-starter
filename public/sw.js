@@ -12,17 +12,14 @@ const PRECACHE_URLS = [
   '/css/dark.css',
 ]
 
-const BYPASS_PREFIXES = ['/auth/', '/v1/', '/mcp/', '/signout', '/r2/', '/@', '/__vite', '/node_modules/']
+const BYPASS_EXACT = ['/auth', '/mcp', '/signout']
+const BYPASS_PREFIXES = ['/auth/', '/v1/', '/mcp/', '/signout/', '/r2/', '/@', '/__vite', '/node_modules/']
 
 const STALE_WHILE_REVALIDATE_PREFIXES = ['/images/']
 const NETWORK_FIRST_ASSET_PREFIXES = ['/css/', '/components/', '/js/']
 
 function shouldBypass(pathname) {
-  return (
-    pathname === '/mcp' ||
-    pathname === '/auth' ||
-    BYPASS_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix))
-  )
+  return BYPASS_EXACT.includes(pathname) || BYPASS_PREFIXES.some((prefix) => pathname.startsWith(prefix))
 }
 
 function isStaleWhileRevalidateAsset(pathname) {
@@ -51,9 +48,13 @@ async function cleanupOldCaches() {
 }
 
 async function cacheIfOk(request, response) {
-  if (response && response.ok && response.type === 'basic') {
-    const cache = await caches.open(CACHE_NAME)
-    await cache.put(request, response.clone())
+  if (response && response.status === 200 && response.type === 'basic') {
+    try {
+      const cache = await caches.open(CACHE_NAME)
+      await cache.put(request, response.clone())
+    } catch {
+      // Ignore cache write errors so the valid network response is still returned
+    }
   }
   return response
 }
@@ -107,12 +108,6 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(cleanupOldCaches())
-})
-
-self.addEventListener('message', (event) => {
-  if (event.data?.type === 'SKIP_WAITING') {
-    self.skipWaiting()
-  }
 })
 
 self.addEventListener('fetch', (event) => {
