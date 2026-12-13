@@ -3,7 +3,6 @@ import { layout } from './layout.js'
 import { init, initRequest } from './init.js'
 import { once } from 'once'
 import { cors } from 'flaregun/middleware/cors.js'
-import { timer } from 'flaregun/middleware/timer.js'
 
 import { getSession } from 'passkeys/src/sessions.js'
 import { extractApiKeyToken, hasApiKeyScope, resolveApiKey } from './data/apiKeys.js'
@@ -98,4 +97,4 @@ export async function wrap(c) {
   }
 }
 
-export const onRequest = [timer, cors, wrap]
+export const onRequest = [cors, wrap]
