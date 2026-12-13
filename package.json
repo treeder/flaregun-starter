@@ -20,7 +20,7 @@
   "dependencies": {
     "api": "github:treeder/api#semver:^1",
     "console-logger": "github:treeder/console-logger#semver:^1",
-    "flaregun": "github:treeder/flaregun#semver:^7",
+    "flaregun": "github:treeder/flaregun#semver:^8",
     "migrations": "github:treeder/migrations#semver:^3",
     "nanoid": "^6.0.2",
     "once": "github:treeder/once#semver:^1",
@@ -28,10 +28,10 @@
     "rend": "github:treeder/rend#semver:^1"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^2.0.0-rc.10",
-    "cf": "^1.0.0-rc.8",
+    "@cloudflare/vite-plugin": "^2.0.3",
+    "cf": "^1.1.0",
     "prettier": "^3.10.2",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
   },
   "prettier": {
