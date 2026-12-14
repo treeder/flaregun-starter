@@ -1,4 +1,4 @@
-import { html, css, LitElement } from 'lit'
+import { html, LitElement } from 'lit'
 import 'material/buttons/button.js'
 import 'material/text/text-field.js'
 import 'material/card/card.js'
@@ -6,294 +6,34 @@ import 'material/icon/icon.js'
 import 'material/divider/divider.js'
 import { api } from 'api'
 import state from 'state'
-import { startRegistration, startAuthentication } from 'passkeys/public/js/auth.js'
+import * as passkeysAuth from 'passkeys/public/js/auth.js'
+import {
+  extractErrorMessage,
+  formatPasskeyError,
+  shouldIgnoreConditionalError,
+  runConditionalPasskeyProbe,
+  detectPasskeyCapabilities,
+} from 'passkeys/public/components/sign-in-helpers.js'
 import { styles } from '/css/styles.js'
+import { signInStyles } from './sign-in-styles.js'
 import { signOut } from './auth-utils.js'
 
+const { startRegistration, startAuthentication } = passkeysAuth
+
 export class SignIn extends LitElement {
-  static styles = [
-    styles,
-    css`
-      :host {
-        display: block;
-        inline-size: 100%;
-        max-inline-size: 420px;
-        container-type: inline-size;
-        --_success-color: var(--success-color, #1b5e20);
-      }
-
-      @media (prefers-color-scheme: dark) {
-        :host {
-          --_success-color: var(--success-color, #81c784);
-        }
-      }
-
-      .signin-card {
-        box-sizing: border-box;
-        padding-block: 28px;
-        padding-inline: 24px;
-      }
-
-      .divider {
-        display: flex;
-        align-items: center;
-        text-align: center;
-        margin: 8px 0;
-      }
-
-      .divider::before,
-      .divider::after {
-        content: '';
-        flex: 1;
-        border-bottom: 1px solid var(--md-sys-color-outline-variant, #ccc);
-      }
-
-      .divider:not(:empty)::before {
-        margin-right: 0.75em;
-      }
-
-      .divider:not(:empty)::after {
-        margin-left: 0.75em;
-      }
-
-      .error-banner {
-        display: flex;
-        align-items: flex-start;
-        gap: 10px;
-        inline-size: 100%;
-        box-sizing: border-box;
-        padding-block: 10px;
-        padding-inline: 12px;
-        border-radius: 12px;
-        background: var(--md-sys-color-error-container, #ffdad6);
-        color: var(--md-sys-color-on-error-container, #93000a);
-        font-size: 0.875rem;
-        line-height: 1.45;
-        text-align: start;
-      }
-
-      .error-banner md-icon {
-        font-size: 18px;
-        flex-shrink: 0;
-        margin-block-start: 1px;
-      }
-
-      .status-view {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        text-align: center;
-        gap: 12px;
-      }
-
-      @media (prefers-reduced-motion: no-preference) {
-        .status-view {
-          animation: statusFadeIn 0.24s ease-out;
-        }
-      }
-
-      @keyframes statusFadeIn {
-        from {
-          opacity: 0;
-          transform: translateY(6px);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0);
-        }
-      }
-
-      .icon-badge {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        inline-size: 60px;
-        block-size: 60px;
-        border-radius: 18px;
-        background: color-mix(in oklab, var(--md-sys-color-primary, #6200ea) 12%, var(--md-sys-color-surface, #ffffff));
-        color: var(--md-sys-color-primary, #6200ea);
-        border: 1px solid color-mix(in oklab, var(--md-sys-color-primary, #6200ea) 22%, transparent);
-        flex-shrink: 0;
-      }
-
-      .icon-badge.tone-success {
-        background: color-mix(in oklab, var(--_success-color) 13%, var(--md-sys-color-surface, #ffffff));
-        color: var(--_success-color);
-        border-color: color-mix(in oklab, var(--_success-color) 26%, transparent);
-      }
-
-      .icon-badge md-icon {
-        font-size: 30px;
-      }
-
-      .status-title {
-        margin: 2px 0 0;
-        font-size: 1.35rem;
-        line-height: 1.3;
-        font-weight: 600;
-        letter-spacing: -0.015em;
-        color: var(--md-sys-color-on-surface, #181c20);
-        outline: none;
-      }
-
-      .status-title:focus-visible {
-        outline: 2px solid var(--md-sys-color-primary, #6200ea);
-        outline-offset: 4px;
-        border-radius: 6px;
-      }
-
-      .status-copy {
-        margin: 0;
-        font-size: 0.94rem;
-        line-height: 1.55;
-        color: var(--md-sys-color-on-surface-variant, #42474e);
-        max-inline-size: 34ch;
-        text-wrap: pretty;
-      }
-
-      .email-pill {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        max-inline-size: 100%;
-        box-sizing: border-box;
-        padding-block: 7px;
-        padding-inline: 14px;
-        border-radius: 999px;
-        background: var(--md-sys-color-surface-container-low, #f1f4f9);
-        border: 1px solid var(--md-sys-color-outline-variant, #c2c7ce);
-        color: var(--md-sys-color-on-surface, #181c20);
-        font-size: 0.9rem;
-        font-weight: 500;
-        overflow-wrap: anywhere;
-      }
-
-      .email-pill md-icon {
-        font-size: 17px;
-        color: var(--md-sys-color-primary, #6200ea);
-        flex-shrink: 0;
-      }
-
-      .resent-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding-block: 5px;
-        padding-inline: 12px;
-        border-radius: 999px;
-        background: color-mix(in oklab, var(--_success-color) 12%, var(--md-sys-color-surface, #ffffff));
-        color: var(--_success-color);
-        border: 1px solid color-mix(in oklab, var(--_success-color) 24%, transparent);
-        font-size: 0.82rem;
-        font-weight: 500;
-      }
-
-      .resent-pill md-icon {
-        font-size: 16px;
-      }
-
-      .dev-verify-box {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        inline-size: 100%;
-        box-sizing: border-box;
-        margin-block-start: 4px;
-        padding: 14px;
-        border-radius: 14px;
-        background: color-mix(
-          in oklab,
-          var(--md-sys-color-primary-container, #cce5ff) 30%,
-          var(--md-sys-color-surface, #ffffff)
-        );
-        border: 1px solid
-          color-mix(in oklab, var(--md-sys-color-primary, #6200ea) 24%, var(--md-sys-color-outline-variant, #c2c7ce));
-      }
-
-      .dev-verify-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 6px 10px;
-      }
-
-      .dev-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        padding-block: 2px;
-        padding-inline: 8px;
-        border-radius: 999px;
-        background: var(--md-sys-color-secondary-container, #efdbff);
-        color: var(--md-sys-color-on-secondary-container, #553b71);
-        font-size: 0.72rem;
-        font-weight: 600;
-        letter-spacing: 0.02em;
-        text-transform: uppercase;
-      }
-
-      .dev-badge md-icon {
-        font-size: 14px;
-      }
-
-      .dev-caption {
-        font-size: 0.78rem;
-        color: var(--md-sys-color-on-surface-variant);
-      }
-
-      .status-divider {
-        inline-size: 100%;
-        margin-block: 4px 0;
-      }
-
-      .status-actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        inline-size: 100%;
-      }
-
-      @container (max-width: 320px) {
-        .status-actions {
-          flex-direction: column;
-        }
-        .status-actions md-button {
-          inline-size: 100%;
-        }
-      }
-
-      .spam-tip {
-        margin: 0;
-        font-size: 0.8rem;
-        line-height: 1.45;
-        color: var(--md-sys-color-on-surface-variant);
-      }
-
-      @media (forced-colors: active) {
-        .icon-badge,
-        .email-pill,
-        .resent-pill,
-        .dev-verify-box,
-        .error-banner {
-          border: 1px solid CanvasText;
-        }
-      }
-    `,
-  ]
+  static styles = [styles, signInStyles]
 
   static properties = {
     baseURL: { type: String },
     afterLoginHref: { type: String },
     user: { type: Object },
     capable: { type: Boolean },
+    conditionalMediationAvailable: { type: Boolean },
     hasPasskey: { type: Boolean },
     error: { type: Object },
     success: { type: Object },
     submitting: { type: Boolean },
+    passkeyBusy: { type: Boolean, state: true },
     submittedEmail: { type: String, state: true },
     resending: { type: Boolean, state: true },
     resendCooldown: { type: Number, state: true },
@@ -306,19 +46,26 @@ export class SignIn extends LitElement {
     this.afterLoginHref = '/'
     this.user = null
     this.capable = false
+    this.conditionalMediationAvailable = false
     this.hasPasskey = false
     this.error = null
     this.success = null
     this.submitting = false
+    this.passkeyBusy = false
     this.submittedEmail = ''
     this.resending = false
     this.resendCooldown = 0
     this.resentNotice = false
     this._cooldownTimer = null
+    this._conditionalProbeStarted = false
+    this._conditionalProbeActive = false
+    this._conditionalProbeId = 0
+    this._connected = false
   }
 
   connectedCallback() {
     super.connectedCallback()
+    this._connected = true
     if (this.user) {
       let u = this.user
       if (typeof u === 'string') {
@@ -337,7 +84,39 @@ export class SignIn extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback()
+    this._connected = false
     this.clearResendCooldown()
+    const hasBusyCeremony = this.passkeyBusy && !this._conditionalProbeActive
+    this._cancelConditionalProbe()
+    if (hasBusyCeremony && typeof passkeysAuth.WebAuthnAbortService?.cancelCeremony === 'function') {
+      passkeysAuth.WebAuthnAbortService.cancelCeremony()
+    }
+  }
+
+  _emit(name, detail = {}, { cancelable = false } = {}) {
+    const event = new CustomEvent(name, {
+      detail,
+      bubbles: true,
+      composed: true,
+      cancelable,
+    })
+    this.dispatchEvent(event)
+    return event
+  }
+
+  _cancelConditionalProbe() {
+    this._conditionalProbeId += 1
+    this._conditionalProbeStarted = false
+    if (this._conditionalProbeActive) {
+      this._conditionalProbeActive = false
+      if (typeof passkeysAuth.WebAuthnAbortService?.cancelCeremony === 'function') {
+        passkeysAuth.WebAuthnAbortService.cancelCeremony()
+      }
+    }
+  }
+
+  _rearmConditionalIfEligible() {
+    this._signinConditional()
   }
 
   clearResendCooldown() {
@@ -361,25 +140,35 @@ export class SignIn extends LitElement {
   }
 
   async checkCapabilities() {
-    if (window.PublicKeyCredential) {
-      this.capable = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
+    if (typeof window !== 'undefined' && window.PublicKeyCredential) {
+      const capabilities = await detectPasskeyCapabilities(window.PublicKeyCredential)
+      if (!this._connected) return
+      this.capable = capabilities.capable
+      this.conditionalMediationAvailable = capabilities.conditionalMediationAvailable
+    } else {
+      this.capable = false
+      this.conditionalMediationAvailable = false
     }
-    if (!this.capable) return
 
     if (!this.isLoggedIn()) {
-      this.signin2(true) // Start conditional UI / autofill
-    } else {
-      try {
-        let r = await api(`${this.baseURL}/passkeys/check`, {
-          method: 'POST',
-          body: {},
-        })
-        if (r.numPasskeys > 0) {
-          this.hasPasskey = true
-        }
-      } catch (e) {
-        console.error(e)
+      if (this.conditionalMediationAvailable && !this._conditionalProbeStarted) {
+        this.signin2(true) // Start conditional UI / autofill
       }
+      return
+    }
+
+    if (!this.capable) return
+
+    try {
+      let r = await api(`${this.baseURL}/passkeys/check`, {
+        method: 'POST',
+        body: {},
+      })
+      if (this._connected && r.numPasskeys > 0) {
+        this.hasPasskey = true
+      }
+    } catch (e) {
+      console.error(e)
     }
   }
 
@@ -388,7 +177,7 @@ export class SignIn extends LitElement {
     return html`
       <div class="error-banner" role="alert">
         <md-icon aria-hidden="true">error</md-icon>
-        <span>${this.error.message}</span>
+        <span>${extractErrorMessage(this.error)}</span>
       </div>
     `
   }
@@ -461,6 +250,7 @@ export class SignIn extends LitElement {
                       type="button"
                       color="tonal"
                       ?disabled=${this.resending || this.resendCooldown > 0}
+                      aria-busy="${this.resending ? 'true' : 'false'}"
                       @click=${this.resendEmail}>
                       <md-icon slot="icon" aria-hidden="true">refresh</md-icon>
                       ${
@@ -567,9 +357,15 @@ export class SignIn extends LitElement {
               }
             </p>
             <div class="flex col g8 w100 mt8">
-              <md-button type="button" color="filled" class="w100" @click=${this.createPasskey}>
+              <md-button
+                type="button"
+                color="filled"
+                class="w100"
+                ?disabled=${this.passkeyBusy}
+                aria-busy="${this.passkeyBusy ? 'true' : 'false'}"
+                @click=${this.createPasskey}>
                 <md-icon slot="icon" aria-hidden="true">passkey</md-icon>
-                ${this.hasPasskey ? 'Add another passkey' : 'Create Passkey'}
+                ${this.passkeyBusy ? 'Creating Passkey...' : this.hasPasskey ? 'Add another passkey' : 'Create Passkey'}
               </md-button>
               <md-button color="text" class="w100" href="${this.afterLoginHref}">
                 ${this.hasPasskey ? 'Continue to dashboard' : 'Skip for now'}
@@ -580,6 +376,8 @@ export class SignIn extends LitElement {
       `
     }
 
+    const busy = this.submitting || this.passkeyBusy
+
     return html`
       <md-card class="signin-card w100">
         <form id="signin-form" class="w100" @submit=${this.emailStart}>
@@ -589,22 +387,30 @@ export class SignIn extends LitElement {
               label="Email"
               name="email"
               type="email"
+              inputmode="email"
               id="email"
               required
               autocapitalize="none"
               autocorrect="off"
               spellcheck="false"
               enterkeyhint="go"
-              ?disabled=${this.submitting}
-              autocomplete="${this.capable ? 'webauthn' : 'email'}"></md-text-field>
-            <md-button type="submit" ?disabled=${this.submitting} class="mt8">
+              ?disabled=${busy}
+              autocomplete="${this.conditionalMediationAvailable ? 'email webauthn' : 'email'}"></md-text-field>
+            <md-button type="submit" ?disabled=${busy} aria-busy="${this.submitting ? 'true' : 'false'}" class="mt8">
               ${this.submitting ? 'Sending link...' : 'Continue'}
             </md-button>
             ${
               this.capable
                 ? html`
                     <div class="divider text-muted small">OR</div>
-                    <md-button type="button" color="outlined" @click=${this.signin}>Sign in with Passkey</md-button>
+                    <md-button
+                      type="button"
+                      color="outlined"
+                      ?disabled=${busy}
+                      aria-busy="${this.passkeyBusy ? 'true' : 'false'}"
+                      @click=${this.signin}>
+                      ${this.passkeyBusy ? 'Signing in...' : 'Sign in with Passkey'}
+                    </md-button>
                   `
                 : ''
             }
@@ -642,54 +448,77 @@ export class SignIn extends LitElement {
   async emailStart(e) {
     e?.preventDefault?.()
     if (this.submitting || this.success) return
+    if (this.passkeyBusy) return
     this.error = null
     let emailF = this.renderRoot.getElementById('email')
     if (!emailF || !emailF.reportValidity()) {
       return
     }
+    let email = String(emailF.value ?? '')
+      .trim()
+      .toLowerCase()
+    if (!email) {
+      return
+    }
     this.submitting = true
     try {
-      let email = emailF.value.trim().toLowerCase()
+      this._emit('email-start', { email, isResend: false })
       let r = await api(`${this.baseURL}/email/start`, {
         method: 'POST',
         body: { email: email, afterLoginHref: this.afterLoginHref },
       })
+      if (!this._connected) return
+      this._cancelConditionalProbe()
       this.submittedEmail = email
       this.resentNotice = false
       this.success = { ...r, kind: 'email' }
+      this._emit('email-sent', { email, isResend: false, response: r })
       await this.updateComplete
       this.renderRoot.querySelector('.status-title')?.focus()
-    } catch (e) {
-      console.error(e)
-      this.error = e
+    } catch (err) {
+      if (!this._connected) return
+      const message = extractErrorMessage(err, 'Failed to send sign-in link. Please try again.')
+      console.error(err)
+      this.error = { message, cause: err }
+      this._emit('auth-error', { action: 'email', error: err, message })
     } finally {
       this.submitting = false
+    }
+    if (!this.success) {
+      this._rearmConditionalIfEligible()
     }
   }
 
   async resendEmail() {
     if (this.resending || this.resendCooldown > 0 || !this.submittedEmail) return
+    const email = this.submittedEmail
     this.error = null
     this.resending = true
     this.resentNotice = false
     try {
+      this._emit('email-start', { email, isResend: true })
       let r = await api(`${this.baseURL}/email/start`, {
         method: 'POST',
-        body: { email: this.submittedEmail, afterLoginHref: this.afterLoginHref },
+        body: { email, afterLoginHref: this.afterLoginHref },
       })
-      if (!this.isConnected) return
+      if (!this._connected || this.submittedEmail !== email) return
       this.success = { ...r, kind: 'email' }
       this.resentNotice = true
       this.startResendCooldown(15)
-    } catch (e) {
-      console.error(e)
-      this.error = e
+      this._emit('email-sent', { email, isResend: true, response: r })
+    } catch (err) {
+      if (!this._connected || this.submittedEmail !== email) return
+      const message = extractErrorMessage(err, 'Unable to resend the sign-in link. Please try again.')
+      console.error(err)
+      this.error = { message, cause: err }
+      this._emit('auth-error', { action: 'email', error: err, message })
     } finally {
       this.resending = false
     }
   }
 
   async resetEmailForm() {
+    if (this.resending) return
     this.clearResendCooldown()
     this.success = null
     this.error = null
@@ -703,96 +532,178 @@ export class SignIn extends LitElement {
       await emailF.updateComplete
       emailF.focus()
     }
+    this._rearmConditionalIfEligible()
   }
 
   async signin() {
-    this.signin2(false)
+    return this.signin2(false)
+  }
+
+  async _verifyPasskeyCredential(cred, { conditionalUI = false } = {}) {
+    const r = await api(`${this.baseURL}/passkeys/verify`, {
+      method: 'POST',
+      body: {
+        credential: cred,
+      },
+    })
+    if (!this._connected) return false
+    if (!r?.verified) {
+      const message = 'Passkey verification failed. Please try again or sign in with email instead.'
+      this.error = { message }
+      this._emit('auth-error', { action: 'passkey', error: r, message, conditionalUI })
+      return false
+    }
+    this.success = {
+      kind: 'passkey-signin',
+      icon: 'check_circle',
+      title: 'Signed in',
+      message: 'You signed in with a passkey. Redirecting you now...',
+    }
+    const ev = this._emit('passkey-verified', { response: r, conditionalUI }, { cancelable: true })
+    if (!ev.defaultPrevented) {
+      window.location.href = this.afterLoginHref || '/'
+    }
+    return true
   }
 
   async signin2(conditionalUI = false) {
+    if (conditionalUI) {
+      return this._signinConditional()
+    }
+    if (this.passkeyBusy || this.submitting) {
+      return
+    }
+    this._cancelConditionalProbe()
     this.error = null
-    let challenge
+    this.passkeyBusy = true
+    let verified = false
     try {
-      challenge = await api(`${this.baseURL}/passkeys/start`, {
+      const challenge = await api(`${this.baseURL}/passkeys/start`, {
         method: 'POST',
         body: {},
       })
+      if (!this._connected) return
 
-      let cred
-      try {
-        cred = await startAuthentication({
-          optionsJSON: challenge,
-          useBrowserAutofill: conditionalUI,
-          verifyBrowserAutofillInput: false,
-        })
-      } catch (e) {
-        if (conditionalUI && e.name === 'AbortError') {
-          return
-        }
-        throw e
-      }
-
-      let r = await api(`${this.baseURL}/passkeys/verify`, {
-        method: 'POST',
-        body: {
-          credential: cred,
-        },
+      const cred = await startAuthentication({
+        optionsJSON: challenge,
+        useBrowserAutofill: false,
+        verifyBrowserAutofillInput: false,
       })
-      if (!r.verified) {
-        this.error = { message: 'Not verified' }
-      } else {
-        this.success = {
-          kind: 'passkey-signin',
-          icon: 'check_circle',
-          title: 'Signed in',
-          message: 'You signed in with a passkey. Redirecting you now...',
-        }
-        window.location.href = this.afterLoginHref || '/'
-      }
+      if (!this._connected) return
+
+      verified = await this._verifyPasskeyCredential(cred, { conditionalUI: false })
     } catch (e) {
-      console.error(e)
-      if (!(e.message?.includes('autofill') || e.message?.includes('autocomplete'))) {
-        this.error = e
+      if (!this._connected) return
+      const message = formatPasskeyError(e)
+      this.error = { message, cause: e }
+      this._emit('auth-error', { action: 'passkey', error: e, message, conditionalUI: false })
+    } finally {
+      this.passkeyBusy = false
+    }
+    if (!verified) {
+      this._rearmConditionalIfEligible()
+    }
+  }
+
+  async _signinConditional() {
+    if (
+      !this._connected ||
+      !this.conditionalMediationAvailable ||
+      this.success ||
+      this.isLoggedIn() ||
+      this.passkeyBusy ||
+      this.submitting ||
+      this._conditionalProbeActive
+    ) {
+      return
+    }
+    this._conditionalProbeStarted = true
+    const probeId = ++this._conditionalProbeId
+    const isStale = () => !this._connected || this.success || this.isLoggedIn() || probeId !== this._conditionalProbeId
+
+    this._conditionalProbeActive = true
+    let probeResult
+    try {
+      probeResult = await runConditionalPasskeyProbe({
+        getChallenge: () =>
+          api(`${this.baseURL}/passkeys/start`, {
+            method: 'POST',
+            body: {},
+          }),
+        authenticate: (challenge) =>
+          startAuthentication({
+            optionsJSON: challenge,
+            useBrowserAutofill: true,
+            verifyBrowserAutofillInput: false,
+          }),
+        shouldAbort: isStale,
+      })
+    } finally {
+      if (probeId === this._conditionalProbeId) {
+        this._conditionalProbeActive = false
       }
+    }
+
+    if (probeResult.status !== 'credential' || !probeResult.credential || isStale()) {
+      if (probeResult.status === 'error' && !shouldIgnoreConditionalError(probeResult.error)) {
+        console.error(probeResult.error)
+      }
+      return
+    }
+    if (this.passkeyBusy || this.submitting) {
+      return
+    }
+
+    this.error = null
+    this.passkeyBusy = true
+    let verified = false
+    try {
+      verified = await this._verifyPasskeyCredential(probeResult.credential, { conditionalUI: true })
+    } catch (e) {
+      if (!this._connected) return
+      const message = formatPasskeyError(e)
+      console.error(e)
+      this.error = { message, cause: e }
+      this._emit('auth-error', { action: 'passkey', error: e, message, conditionalUI: true })
+    } finally {
+      this.passkeyBusy = false
+    }
+    if (!verified) {
+      this._rearmConditionalIfEligible()
     }
   }
 
   async createPasskey() {
+    if (this.passkeyBusy) {
+      return
+    }
     this.error = null
-    let regOptions
+    this.passkeyBusy = true
     try {
-      regOptions = await api(`${this.baseURL}/passkeys/new`, {
+      const regOptions = await api(`${this.baseURL}/passkeys/new`, {
         method: 'POST',
         body: {},
       })
-    } catch (e) {
-      console.error(e)
-      this.error = e
-      return
-    }
-    let userId = regOptions.user.id
+      if (!this._connected) return
+      const userId = regOptions.user.id
 
-    let attResp = null
-    try {
-      attResp = await startRegistration({
+      const attResp = await startRegistration({
         optionsJSON: regOptions,
       })
-    } catch (error) {
-      console.error(error)
-      this.error = error
-      throw error
-    }
+      if (!this._connected) return
 
-    try {
-      let r = await api(`${this.baseURL}/passkeys/create`, {
+      const r = await api(`${this.baseURL}/passkeys/create`, {
         method: 'POST',
         body: {
           credential: attResp,
           userId: userId,
         },
       })
-      if (!r.verified) {
-        this.error = { message: 'Not verified' }
+      if (!this._connected) return
+      if (!r?.verified) {
+        const message = 'Passkey verification failed. Please try again.'
+        this.error = { message }
+        this._emit('auth-error', { action: 'create-passkey', error: r, message })
       } else {
         this.success = {
           kind: 'passkey-created',
@@ -802,14 +713,25 @@ export class SignIn extends LitElement {
           continueHref: this.afterLoginHref || '/',
           continueLabel: 'Continue to dashboard',
         }
+        this._emit('passkey-created', { response: r, userId })
         await this.updateComplete
         this.renderRoot.querySelector('.status-title')?.focus()
       }
-    } catch (e) {
-      console.error(e)
-      this.error = e
+    } catch (err) {
+      if (!this._connected) return
+      const message =
+        err?.name === 'AbortError' || err?.name === 'NotAllowedError'
+          ? 'Passkey creation was canceled or timed out. Please try again.'
+          : extractErrorMessage(err, 'Failed to create passkey. Please try again.')
+      console.error(err)
+      this.error = { message, cause: err }
+      this._emit('auth-error', { action: 'create-passkey', error: err, message })
+    } finally {
+      this.passkeyBusy = false
     }
   }
 }
 
-customElements.define('sign-in', SignIn)
+if (!customElements.get('sign-in')) {
+  customElements.define('sign-in', SignIn)
+}
