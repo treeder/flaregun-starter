@@ -354,4 +354,31 @@ describe('Passkey User Binding, Credential Ownership, and Collision Protection',
     expect(paddedVerifyRes.status).toBe(200)
     expect(await paddedVerifyRes.json()).toEqual({ verified: true })
   })
+
+  it('serves hardened sign-in component using passkeys helpers, conditional autofill guards, busy states, and events', async () => {
+    const [compRes, stylesRes] = await Promise.all([
+      fetch(`${baseUrl}/components/sign-in.js`),
+      fetch(`${baseUrl}/components/sign-in-styles.js`),
+    ])
+    expect(compRes.status).toBe(200)
+    expect(stylesRes.status).toBe(200)
+
+    const compCode = await compRes.text()
+    expect(compCode).toContain("from 'passkeys/public/components/sign-in-helpers.js'")
+    expect(compCode).toContain('detectPasskeyCapabilities')
+    expect(compCode).toContain('runConditionalPasskeyProbe')
+    expect(compCode).toContain('extractErrorMessage')
+    expect(compCode).toContain('formatPasskeyError')
+    expect(compCode).toContain("autocomplete=\"${this.conditionalMediationAvailable ? 'email webauthn' : 'email'}\"")
+    expect(compCode).toContain('inputmode="email"')
+    expect(compCode).toContain('this._cancelConditionalProbe()')
+    expect(compCode).toContain('this._rearmConditionalIfEligible()')
+    expect(compCode).toContain('this._verifyPasskeyCredential(')
+    expect(compCode).toContain('this.passkeyBusy')
+    expect(compCode).toContain("this._emit('passkey-verified'")
+    expect(compCode).toContain("this._emit('passkey-created'")
+    expect(compCode).toContain("this._emit('auth-error'")
+    expect(compCode).not.toContain("e.message?.includes('autofill')")
+    expect(compCode).not.toContain('throw error')
+  })
 })
