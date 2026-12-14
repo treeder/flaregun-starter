@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { isoBase64URL, isoCBOR, isoUint8Array } from '@simplewebauthn/server/helpers'
+import {
+  detectPasskeyCapabilities,
+  runConditionalPasskeyProbe,
+  extractErrorMessage,
+  formatPasskeyError,
+} from 'passkeys/public/components/sign-in-helpers.js'
 import { baseUrl } from './helper.js'
 
 function encodeDerInteger(bytes) {
@@ -363,7 +369,9 @@ describe('Passkey User Binding, Credential Ownership, and Collision Protection',
     expect(compRes.status).toBe(200)
     expect(stylesRes.status).toBe(200)
 
-    const compCode = await compRes.text()
+    const [compCode, stylesCode] = await Promise.all([compRes.text(), stylesRes.text()])
+    expect(stylesCode).toContain('export const signInStyles = css`')
+    expect(compCode).toContain("import { signInStyles } from './sign-in-styles.js'")
     expect(compCode).toContain("from 'passkeys/public/components/sign-in-helpers.js'")
     expect(compCode).toContain('detectPasskeyCapabilities')
     expect(compCode).toContain('runConditionalPasskeyProbe')
@@ -375,10 +383,71 @@ describe('Passkey User Binding, Credential Ownership, and Collision Protection',
     expect(compCode).toContain('this._rearmConditionalIfEligible()')
     expect(compCode).toContain('this._verifyPasskeyCredential(')
     expect(compCode).toContain('this.passkeyBusy')
+    expect(compCode).toContain('this._conditionalProbeActive')
     expect(compCode).toContain("this._emit('passkey-verified'")
     expect(compCode).toContain("this._emit('passkey-created'")
     expect(compCode).toContain("this._emit('auth-error'")
     expect(compCode).not.toContain("e.message?.includes('autofill')")
     expect(compCode).not.toContain('throw error')
+  })
+
+  it('exercises passkeys sign-in helpers behaviorally (capabilities, conditional probe, and error formatting)', async () => {
+    // Modern capability detection + fallback when getClientCapabilities throws
+    const modern = await detectPasskeyCapabilities({
+      getClientCapabilities: async () => ({
+        userVerifyingPlatformAuthenticator: true,
+        conditionalGet: false,
+      }),
+      isUserVerifyingPlatformAuthenticatorAvailable: async () => false,
+      isConditionalMediationAvailable: async () => true,
+    })
+    expect(modern).toEqual({ capable: true, conditionalMediationAvailable: false })
+
+    const fallback = await detectPasskeyCapabilities({
+      getClientCapabilities: async () => {
+        throw new Error('unsupported')
+      },
+      isUserVerifyingPlatformAuthenticatorAvailable: async () => false,
+      isConditionalMediationAvailable: async () => true,
+    })
+    expect(fallback).toEqual({ capable: false, conditionalMediationAvailable: true })
+
+    // Conditional probe absorbs background errors, respects stale aborts, and hands off credentials
+    const ignored = await runConditionalPasskeyProbe({
+      getChallenge: async () => ({ challenge: 'c1' }),
+      authenticate: async () => {
+        const err = new Error('aborted')
+        err.name = 'AbortError'
+        throw err
+      },
+    })
+    expect(ignored.status).toBe('ignored')
+    expect(ignored.credential).toBeNull()
+
+    let authCalled = false
+    const stale = await runConditionalPasskeyProbe({
+      getChallenge: async () => ({ challenge: 'c2' }),
+      authenticate: async () => {
+        authCalled = true
+        return { id: 'cred' }
+      },
+      shouldAbort: () => true,
+    })
+    expect(stale).toEqual({ status: 'aborted', credential: null })
+    expect(authCalled).toBe(false)
+
+    const resolved = await runConditionalPasskeyProbe({
+      getChallenge: async () => ({ challenge: 'c3' }),
+      authenticate: async (challenge) => ({ id: 'cred-3', challenge: challenge.challenge }),
+    })
+    expect(resolved).toEqual({ status: 'credential', credential: { id: 'cred-3', challenge: 'c3' } })
+
+    // Nested API error extraction and friendly passkey cancel messaging
+    expect(extractErrorMessage({ data: { error: { message: 'Rate limited' } } })).toBe('Rate limited')
+    expect(extractErrorMessage({ error: { message: 'Invalid email' } })).toBe('Invalid email')
+    expect(formatPasskeyError({ name: 'NotAllowedError', message: 'raw DOMException' }).toLowerCase()).toContain(
+      'canceled or timed out',
+    )
+    expect(formatPasskeyError({ data: { error: { message: 'Challenge expired' } } })).toBe('Challenge expired')
   })
 })

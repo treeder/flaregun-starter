@@ -86,7 +86,11 @@ export class SignIn extends LitElement {
     super.disconnectedCallback()
     this._connected = false
     this.clearResendCooldown()
+    const hasBusyCeremony = this.passkeyBusy && !this._conditionalProbeActive
     this._cancelConditionalProbe()
+    if (hasBusyCeremony && typeof passkeysAuth.WebAuthnAbortService?.cancelCeremony === 'function') {
+      passkeysAuth.WebAuthnAbortService.cancelCeremony()
+    }
   }
 
   _emit(name, detail = {}, { cancelable = false } = {}) {
@@ -112,10 +116,7 @@ export class SignIn extends LitElement {
   }
 
   _rearmConditionalIfEligible() {
-    if (this._connected && this.conditionalMediationAvailable && !this.success && !this.isLoggedIn()) {
-      this._conditionalProbeStarted = true
-      this._signinConditional()
-    }
+    this._signinConditional()
   }
 
   clearResendCooldown() {
@@ -151,7 +152,6 @@ export class SignIn extends LitElement {
 
     if (!this.isLoggedIn()) {
       if (this.conditionalMediationAvailable && !this._conditionalProbeStarted) {
-        this._conditionalProbeStarted = true
         this.signin2(true) // Start conditional UI / autofill
       }
       return
@@ -484,6 +484,9 @@ export class SignIn extends LitElement {
     } finally {
       this.submitting = false
     }
+    if (!this.success) {
+      this._rearmConditionalIfEligible()
+    }
   }
 
   async resendEmail() {
@@ -603,9 +606,18 @@ export class SignIn extends LitElement {
   }
 
   async _signinConditional() {
-    if (!this._connected || !this.conditionalMediationAvailable || this.success || this.isLoggedIn()) {
+    if (
+      !this._connected ||
+      !this.conditionalMediationAvailable ||
+      this.success ||
+      this.isLoggedIn() ||
+      this.passkeyBusy ||
+      this.submitting ||
+      this._conditionalProbeActive
+    ) {
       return
     }
+    this._conditionalProbeStarted = true
     const probeId = ++this._conditionalProbeId
     const isStale = () => !this._connected || this.success || this.isLoggedIn() || probeId !== this._conditionalProbeId
 
