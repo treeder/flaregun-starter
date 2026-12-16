@@ -53,7 +53,7 @@ export class ApiKeysCard extends LitElement {
         flex-shrink: 0;
       }
       .badge {
-        font-size: 11px;
+        font-size: 0.6875rem;
         padding: 2px 8px;
         border-radius: 12px;
         background: var(--md-sys-color-secondary-container, #e8def8);
@@ -67,22 +67,23 @@ export class ApiKeysCard extends LitElement {
       .new-key-callout {
         padding: 16px;
         border-radius: 10px;
-        background: #f0fdf4;
-        border: 1px solid #86efac;
+        background: var(--md-sys-color-success-container, #d6f5df);
+        color: var(--md-sys-color-on-success-container, #0b4621);
+        border: 1px solid var(--md-sys-color-success-outline, #2b7f48);
         display: flex;
         flex-direction: column;
         gap: 10px;
       }
       .new-key-value {
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        font-size: 13px;
+        font-size: 0.8125rem;
         font-weight: 600;
-        color: #14532d;
+        color: var(--md-sys-color-on-surface, #181c20);
         word-break: break-all;
-        background: #ffffff;
+        background: var(--md-sys-color-surface, #ffffff);
         padding: 10px 12px;
         border-radius: 6px;
-        border: 1px solid #bbf7d0;
+        border: 1px solid var(--md-sys-color-success-outline, #2b7f48);
       }
       .mcp-snippet {
         margin: 0;
@@ -91,25 +92,25 @@ export class ApiKeysCard extends LitElement {
         background: var(--md-sys-color-surface-container-highest, #ece6f0);
         color: var(--md-sys-color-on-surface, #1d1b20);
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        font-size: 12px;
+        font-size: 0.75rem;
         line-height: 1.5;
         overflow-x: auto;
       }
       .feedback-msg {
         padding: 10px 14px;
         border-radius: 6px;
-        font-size: 13px;
+        font-size: 0.8125rem;
         font-weight: 500;
       }
       .feedback-success {
-        background: #e8f5e9;
-        color: #2e7d32;
-        border: 1px solid #c8e6c9;
+        background: var(--md-sys-color-success-container, #d6f5df);
+        color: var(--md-sys-color-on-success-container, #0b4621);
+        border: 1px solid var(--md-sys-color-success-outline, #2b7f48);
       }
       .feedback-error {
-        background: #ffebee;
-        color: #c62828;
-        border: 1px solid #ffcdd2;
+        background: var(--md-sys-color-error-container, #ffdad6);
+        color: var(--md-sys-color-on-error-container, #93000a);
+        border: 1px solid var(--md-sys-color-error-outline, #ba1a1a);
       }
       .copy-wrap {
         display: inline-flex;
@@ -117,7 +118,7 @@ export class ApiKeysCard extends LitElement {
         gap: 8px;
       }
       .copy-status {
-        font-size: 12px;
+        font-size: 0.75rem;
         font-weight: 500;
         color: var(--md-sys-color-primary, #6750a4);
         opacity: 0;
@@ -320,7 +321,8 @@ export class ApiKeysCard extends LitElement {
               ? html`
                   <div class="new-key-callout">
                     <div class="flex jcsb aic flexw g8">
-                      <span style="font-weight: 700; color: #166534; font-size: 13px;">
+                      <span
+                        style="font-weight: 700; color: var(--md-sys-color-on-success-container, #0b4621); font-size: 0.8125rem;">
                         New API Key (Copy Now — Shown Once)
                       </span>
                       <span class="copy-wrap">
@@ -383,7 +385,7 @@ export class ApiKeysCard extends LitElement {
                               <md-icon>key</md-icon>
                             </div>
                             <div class="flex col g4">
-                              <div style="font-weight: 500; font-size: 14px;">${k.name || 'API Key'}</div>
+                              <div style="font-weight: 500; font-size: 0.875rem;">${k.name || 'API Key'}</div>
                               <div class="flex g8 aic flexw">
                                 <span class="badge mono-badge">${k.maskedKey}</span>
                                 ${
@@ -420,7 +422,7 @@ export class ApiKeysCard extends LitElement {
 
           <div class="flex col g8">
             <div class="flex jcsb aic flexw g8">
-              <div style="font-weight: 600; font-size: 14px;">MCP Client Configuration</div>
+              <div style="font-weight: 600; font-size: 0.875rem;">MCP Client Configuration</div>
               <span class="copy-wrap">
                 <md-button
                   type="button"

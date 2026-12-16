@@ -6,12 +6,12 @@ export const signInStyles = css`
     inline-size: 100%;
     max-inline-size: 420px;
     container-type: inline-size;
-    --_success-color: var(--success-color, #1b5e20);
+    --_success-color: var(--md-sys-color-success, var(--success-color, #156f36));
   }
 
   @media (prefers-color-scheme: dark) {
     :host {
-      --_success-color: var(--success-color, #81c784);
+      --_success-color: var(--md-sys-color-success, var(--success-color, #6ee799));
     }
   }
 
@@ -60,7 +60,7 @@ export const signInStyles = css`
   }
 
   .error-banner md-icon {
-    font-size: 18px;
+    font-size: 1.125rem;
     flex-shrink: 0;
     margin-block-start: 1px;
   }
@@ -110,7 +110,7 @@ export const signInStyles = css`
   }
 
   .icon-badge md-icon {
-    font-size: 30px;
+    font-size: 1.875rem;
   }
 
   .status-title {
@@ -157,7 +157,7 @@ export const signInStyles = css`
   }
 
   .email-pill md-icon {
-    font-size: 17px;
+    font-size: 1.0625rem;
     color: var(--md-sys-color-primary, #6200ea);
     flex-shrink: 0;
   }
@@ -177,7 +177,7 @@ export const signInStyles = css`
   }
 
   .resent-pill md-icon {
-    font-size: 16px;
+    font-size: 1rem;
   }
 
   .dev-verify-box {
@@ -222,7 +222,7 @@ export const signInStyles = css`
   }
 
   .dev-badge md-icon {
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 
   .dev-caption {

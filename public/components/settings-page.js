@@ -42,7 +42,7 @@ export class SettingsPage extends LitElement {
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 36px;
+        font-size: 2.25rem;
         font-weight: 600;
         overflow: hidden;
         flex-shrink: 0;
@@ -78,7 +78,7 @@ export class SettingsPage extends LitElement {
         flex-shrink: 0;
       }
       .badge {
-        font-size: 11px;
+        font-size: 0.6875rem;
         padding: 2px 8px;
         border-radius: 12px;
         background: var(--md-sys-color-secondary-container, #e8def8);
@@ -89,18 +89,18 @@ export class SettingsPage extends LitElement {
       .feedback-msg {
         padding: 10px 14px;
         border-radius: 6px;
-        font-size: 13px;
+        font-size: 0.8125rem;
         font-weight: 500;
       }
       .feedback-success {
-        background: #e8f5e9;
-        color: #2e7d32;
-        border: 1px solid #c8e6c9;
+        background: var(--md-sys-color-success-container, #d6f5df);
+        color: var(--md-sys-color-on-success-container, #0b4621);
+        border: 1px solid var(--md-sys-color-success-outline, #2b7f48);
       }
       .feedback-error {
-        background: #ffebee;
-        color: #c62828;
-        border: 1px solid #ffcdd2;
+        background: var(--md-sys-color-error-container, #ffdad6);
+        color: var(--md-sys-color-on-error-container, #93000a);
+        border: 1px solid var(--md-sys-color-error-outline, #ba1a1a);
       }
       md-icon-button.error {
         --md-icon-button-icon-color: var(--error-color, var(--md-sys-color-error, #ba1a1a));
@@ -496,7 +496,7 @@ export class SettingsPage extends LitElement {
                                 <md-icon>fingerprint</md-icon>
                               </div>
                               <div class="flex col g4">
-                                <div style="font-weight: 500; font-size: 14px;">${pk.name || 'Passkey'}</div>
+                                <div style="font-weight: 500; font-size: 0.875rem;">${pk.name || 'Passkey'}</div>
                                 <div class="flex g8 aic flexw">
                                   <span class="badge"
                                     >${pk.deviceType === 'multiDevice' ? 'Synced Passkey' : 'Security Key'}</span

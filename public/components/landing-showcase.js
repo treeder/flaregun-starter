@@ -428,7 +428,7 @@ export class LandingShowcase extends LitElement {
     }
 
     .studio-link md-icon {
-      font-size: 16px;
+      font-size: 1rem;
     }
 
     @media (forced-colors: active) {

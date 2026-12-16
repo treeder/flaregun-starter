@@ -4,6 +4,7 @@
 
 import { css } from 'rend'
 import { landingStyles } from './landing.css.js'
+import { typescaleTokens, typography } from './typography.css.js'
 
 export async function onRequestGet(c) {
   return new Response(root({}), {
@@ -19,16 +20,19 @@ export function root(d) {
     @import url(dark.css) (prefers-color-scheme: dark);
 
     :root {
+      color-scheme: light dark;
       --md-ref-typeface-brand: 'Google Sans Flex', sans-serif;
       --md-ref-typeface-plain: 'Google Sans Flex', sans-serif;
 
       font-family: var(--md-ref-typeface-plain);
-      font-size: 14px;
+      line-height: 1.5;
 
       background: var(--md-sys-color-background);
       color: var(--md-sys-color-on-background);
 
       --md-card-container-color: var(--md-sys-color-surface, #ffffff);
+
+      ${typescaleTokens()}
     }
 
     body {
@@ -38,6 +42,8 @@ export function root(d) {
       min-block-size: 100dvh;
       display: flex;
       flex-direction: column;
+      font-size: var(--md-sys-typescale-body-large-font-size, 1rem);
+      line-height: 1.5;
     }
 
     .page-main {
@@ -56,7 +62,7 @@ export function root(d) {
 
     .nav-item {
       font-weight: 500;
-      font-size: 14px;
+      font-size: 0.875rem;
       color: var(--md-sys-color-on-surface-variant);
       padding: 6px 12px;
       border-radius: 8px;
@@ -154,12 +160,12 @@ export function root(d) {
       border-radius: 999px;
       background: var(--md-sys-color-secondary-container, #e8def8);
       color: var(--md-sys-color-on-secondary-container, #1d192b);
-      font-size: 12px;
+      font-size: 0.75rem;
       font-weight: 500;
     }
 
     .footer-badge md-icon {
-      font-size: 16px;
+      font-size: 1rem;
     }
 
     .footer-nav {
@@ -170,7 +176,7 @@ export function root(d) {
     }
 
     .footer-heading {
-      font-size: 12px;
+      font-size: 0.75rem;
       font-weight: 600;
       letter-spacing: 0.05em;
       text-transform: uppercase;
@@ -207,7 +213,7 @@ export function root(d) {
     }
 
     .footer-links code {
-      font-size: 12px;
+      font-size: 0.75rem;
       padding-block: 1px;
       padding-inline: 5px;
       border-radius: 4px;
@@ -222,7 +228,7 @@ export function root(d) {
       align-items: safe center;
       gap: 12px 24px;
       color: var(--md-sys-color-on-surface-variant);
-      font-size: 13px;
+      font-size: 0.8125rem;
     }
 
     .footer-copyright {
@@ -256,7 +262,7 @@ export function root(d) {
     }
 
     .footer-bottom-links md-icon {
-      font-size: 16px;
+      font-size: 1rem;
     }
 
     ${landingStyles()}
@@ -277,7 +283,7 @@ export function all(d) {
 
     .green,
     .success {
-      color: var(--success-color, #2e7d32);
+      color: var(--md-sys-color-success, var(--success-color, #156f36));
     }
 
     .red,
@@ -536,41 +542,114 @@ export function all(d) {
       --md-card-container-color: var(--md-sys-color-surface, #ffffff);
     }
 
+    /* Shared Semantic Status Pills & Solid Badges */
+    .status-pill,
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      padding: 0.25rem 0.75rem;
+      border-radius: 9999px;
+      font-size: var(--md-sys-typescale-label-medium-font-size, 0.75rem);
+      line-height: var(--md-sys-typescale-label-medium-line-height, 1rem);
+      font-weight: 600;
+      border: 1px solid transparent;
+      text-decoration: none;
+    }
+
+    .status-pill {
+      background-color: var(--md-sys-color-neutral-container, #e7e6ef);
+      color: var(--md-sys-color-on-neutral-container, #1b1b1f);
+      border-color: var(--md-sys-color-neutral-outline, #767680);
+    }
+
+    .status-pill.status-success {
+      background-color: var(--md-sys-color-success-container, #d6f5df);
+      color: var(--md-sys-color-on-success-container, #0b4621);
+      border-color: var(--md-sys-color-success-outline, #2b7f48);
+    }
+
+    .status-pill.status-warning {
+      background-color: var(--md-sys-color-warning-container, #ffedd5);
+      color: var(--md-sys-color-on-warning-container, #693800);
+      border-color: var(--md-sys-color-warning-outline, #a85d00);
+    }
+
+    .status-pill.status-info {
+      background-color: var(--md-sys-color-info-container, #dceeff);
+      color: var(--md-sys-color-on-info-container, #00375c);
+      border-color: var(--md-sys-color-info-outline, #1a73ad);
+    }
+
+    .status-pill.status-purple {
+      background-color: var(--md-sys-color-purple-container, #f2e5ff);
+      color: var(--md-sys-color-on-purple-container, #430080);
+      border-color: var(--md-sys-color-purple-outline, #8438d6);
+    }
+
+    .status-pill.status-neutral {
+      background-color: var(--md-sys-color-neutral-container, #e7e6ef);
+      color: var(--md-sys-color-on-neutral-container, #1b1b1f);
+      border-color: var(--md-sys-color-neutral-outline, #767680);
+    }
+
+    .status-pill.status-error {
+      background-color: var(--md-sys-color-error-container, #ffdad6);
+      color: var(--md-sys-color-on-error-container, #93000a);
+      border-color: var(--md-sys-color-error-outline, #ba1a1a);
+    }
+
+    .status-badge {
+      background-color: var(--md-sys-color-neutral, #46464f);
+      color: var(--md-sys-color-on-neutral, #ffffff);
+      border-color: var(--md-sys-color-neutral-outline, #767680);
+    }
+
+    .status-badge.status-success {
+      background-color: var(--md-sys-color-success, #156f36);
+      color: var(--md-sys-color-on-success, #ffffff);
+      border-color: var(--md-sys-color-success-outline, #2b7f48);
+    }
+
+    .status-badge.status-warning {
+      background-color: var(--md-sys-color-warning, #945200);
+      color: var(--md-sys-color-on-warning, #ffffff);
+      border-color: var(--md-sys-color-warning-outline, #a85d00);
+    }
+
+    .status-badge.status-info {
+      background-color: var(--md-sys-color-info, #00629e);
+      color: var(--md-sys-color-on-info, #ffffff);
+      border-color: var(--md-sys-color-info-outline, #1a73ad);
+    }
+
+    .status-badge.status-purple {
+      background-color: var(--md-sys-color-purple, #7324c7);
+      color: var(--md-sys-color-on-purple, #ffffff);
+      border-color: var(--md-sys-color-purple-outline, #8438d6);
+    }
+
+    .status-badge.status-neutral {
+      background-color: var(--md-sys-color-neutral, #46464f);
+      color: var(--md-sys-color-on-neutral, #ffffff);
+      border-color: var(--md-sys-color-neutral-outline, #767680);
+    }
+
+    .status-badge.status-error {
+      background-color: var(--md-sys-color-error, #ba1a1a);
+      color: var(--md-sys-color-on-error, #ffffff);
+      border-color: var(--md-sys-color-error-outline, #ba1a1a);
+    }
+
+    @media (forced-colors: active) {
+      .status-pill,
+      .status-badge {
+        background-color: Canvas;
+        color: CanvasText;
+        border-color: ButtonBorder;
+      }
+    }
+
     ${typography()}
-  `
-}
-
-function typography() {
-  return css`
-    .display-medium {
-      font-weight: 400;
-      font-size: 45px;
-      line-height: 52px;
-    }
-
-    .headline-small {
-      font-weight: 400;
-      font-size: 24px;
-      line-height: 32px;
-    }
-    .headline-medium {
-      font-weight: 400;
-      font-size: 28px;
-      line-height: 36px;
-    }
-
-    .title-medium {
-      font-size: 16px;
-      font-weight: 500;
-      letter-spacing: 0.15px;
-      line-height: 24px;
-    }
-
-    .title-large {
-      font-size: 22px;
-      font-weight: 400;
-      letter-spacing: 0px;
-      line-height: 28px;
-    }
   `
 }

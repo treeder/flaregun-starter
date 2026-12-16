@@ -19,7 +19,7 @@ export class ConfirmDialog extends LitElement {
         --md-sys-color-on-primary: var(--md-sys-color-on-error, #ffffff);
       }
       .dialog-icon {
-        font-size: 28px;
+        font-size: 1.75rem;
       }
     `,
   ]

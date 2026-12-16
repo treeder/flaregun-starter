@@ -78,13 +78,15 @@ test('styles define white card on off-white background', async () => {
   expect(lightText).toContain('--md-sys-color-background: #f8f9fa')
   expect(lightText).toContain('--md-sys-color-surface: #ffffff')
   expect(lightText).toContain('--md-card-container-color: #ffffff')
-  expect(lightText).toContain('--success-color: #1b5e20')
+  expect(lightText).toContain('--md-sys-color-success: #156f36')
+  expect(lightText).toContain('--success-color: var(--md-sys-color-success)')
 
   const darkRes = await fetch(`${baseUrl}/css/dark.css`)
   expect(darkRes.status).toBe(200)
   const darkText = await darkRes.text()
   expect(darkText).toContain('--md-card-container-color: rgb(18 18 18)')
-  expect(darkText).toContain('--success-color: #81c784')
+  expect(darkText).toContain('--md-sys-color-success: #6ee799')
+  expect(darkText).toContain('--success-color: var(--md-sys-color-success)')
 })
 
 test('navbar includes padding for demo', async () => {
