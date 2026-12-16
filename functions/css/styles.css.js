@@ -643,7 +643,9 @@ export function all(d) {
 
     @media (forced-colors: active) {
       .status-pill,
-      .status-badge {
+      .status-pill:is(.status-success, .status-warning, .status-info, .status-purple, .status-neutral, .status-error),
+      .status-badge,
+      .status-badge:is(.status-success, .status-warning, .status-info, .status-purple, .status-neutral, .status-error) {
         background-color: Canvas;
         color: CanvasText;
         border-color: ButtonBorder;

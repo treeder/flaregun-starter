@@ -100,11 +100,14 @@ describe('Relative rem typography and WCAG 2.2 AA semantic status tokens', () =>
     const offlineHtml = readFileSync(join(ROOT_DIR, 'public/offline.html'), 'utf8')
     expect(offlineHtml).toContain('<meta name="text-scale" content="scale"')
 
-    const rootBlockMatch = rootCss.match(/:root\s*\{([^}]+)\}/)
-    expect(rootBlockMatch).toBeTruthy()
-    const rootBlock = rootBlockMatch[1]
-    expect(rootBlock).not.toMatch(/(?<![a-z-])font-size\s*:/i)
-    expect(rootBlock).toContain('color-scheme: light dark;')
+    const rootBlocks = [rootCss, lightCss, darkCss].flatMap((css) =>
+      [...css.matchAll(/(?<![a-z0-9_-])(?::root|html)\s*\{([^}]+)\}/gi)].map((m) => m[1]),
+    )
+    expect(rootBlocks.length).toBeGreaterThan(0)
+    for (const block of rootBlocks) {
+      expect(block).not.toMatch(/(?<![a-z-])font-size\s*:/i)
+    }
+    expect(rootBlocks.some((block) => block.includes('color-scheme: light dark;'))).toBe(true)
 
     const bodyBlockMatch = rootCss.match(/body\s*\{([^}]+)\}/)
     expect(bodyBlockMatch).toBeTruthy()

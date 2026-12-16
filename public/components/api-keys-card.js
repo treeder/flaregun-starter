@@ -74,6 +74,9 @@ export class ApiKeysCard extends LitElement {
         flex-direction: column;
         gap: 10px;
       }
+      .new-key-callout .copy-status:not(.failed) {
+        color: var(--md-sys-color-on-success-container, #0b4621);
+      }
       .new-key-value {
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         font-size: 0.8125rem;
