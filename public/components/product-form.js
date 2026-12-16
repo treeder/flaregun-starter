@@ -248,7 +248,7 @@ export class ProductForm extends LitElement {
                     </div>
                   `
                 : html`
-                    <md-icon style="font-size: 32px; color: var(--md-sys-color-primary);">cloud_upload</md-icon>
+                    <md-icon style="font-size: 2rem; color: var(--md-sys-color-primary);">cloud_upload</md-icon>
                     <div class="text-center">
                       <div style="font-weight: 500;">Product Photo (Cloudflare R2)</div>
                       <div class="text-muted small">
@@ -349,7 +349,7 @@ export class ProductForm extends LitElement {
 
           <div class="flex col g4">
             <div class="flex jcsb aic">
-              <span style="font-weight: 500; font-size: 13px;">Discount</span>
+              <span style="font-weight: 500; font-size: 0.8125rem;">Discount</span>
               <span class="text-muted small">${this.discount}% off</span>
             </div>
             <md-slider

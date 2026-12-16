@@ -121,7 +121,7 @@ export class ProductList extends LitElement {
         box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.12);
       }
       .placeholder-emblem md-icon {
-        font-size: 30px;
+        font-size: 1.875rem;
       }
       .card-header {
         display: flex;
@@ -195,8 +195,9 @@ export class ProductList extends LitElement {
         font-size: 0.72rem;
         padding: 2px 9px;
         border-radius: 999px;
-        background: color-mix(in oklab, #f59e0b 18%, var(--md-sys-color-surface));
-        color: color-mix(in oklab, #b45309 80%, var(--md-sys-color-on-surface));
+        background: var(--md-sys-color-warning-container, #ffedd5);
+        color: var(--md-sys-color-on-warning-container, #693800);
+        border: 1px solid var(--md-sys-color-warning-outline, #a85d00);
         font-weight: 600;
         display: inline-block;
       }
@@ -205,14 +206,17 @@ export class ProductList extends LitElement {
         padding: 2px 9px;
         border-radius: 999px;
         font-weight: 600;
+        border: 1px solid transparent;
       }
       .in-stock {
-        background: color-mix(in oklab, #16a34a 15%, var(--md-sys-color-surface));
-        color: color-mix(in oklab, #15803d 82%, var(--md-sys-color-on-surface));
+        background: var(--md-sys-color-success-container, #d6f5df);
+        color: var(--md-sys-color-on-success-container, #0b4621);
+        border-color: var(--md-sys-color-success-outline, #2b7f48);
       }
       .out-of-stock {
-        background: color-mix(in oklab, var(--md-sys-color-error, #ba1a1a) 14%, var(--md-sys-color-surface));
-        color: var(--md-sys-color-error, #ba1a1a);
+        background: var(--md-sys-color-error-container, #ffdad6);
+        color: var(--md-sys-color-on-error-container, #93000a);
+        border-color: var(--md-sys-color-error-outline, #ba1a1a);
       }
       .rating-pill {
         display: inline-flex;
@@ -220,19 +224,20 @@ export class ProductList extends LitElement {
         gap: 3px;
         font-size: 0.75rem;
         font-weight: 700;
-        color: color-mix(in oklab, #b45309 82%, var(--md-sys-color-on-surface));
-        background: color-mix(in oklab, #f59e0b 18%, var(--md-sys-color-surface));
+        color: var(--md-sys-color-on-warning-container, #693800);
+        background: var(--md-sys-color-warning-container, #ffedd5);
+        border: 1px solid var(--md-sys-color-warning-outline, #a85d00);
         padding: 2px 8px;
         border-radius: 999px;
       }
       .rating-pill md-icon {
-        font-size: 14px;
+        font-size: 0.875rem;
       }
       .seller-row {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        font-size: 12px;
+        font-size: 0.75rem;
         color: var(--md-sys-color-on-surface-variant);
       }
       .seller-avatar {
@@ -245,7 +250,7 @@ export class ProductList extends LitElement {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 11px;
+        font-size: 0.6875rem;
         font-weight: 700;
       }
       md-dialog {
@@ -442,7 +447,7 @@ export class ProductList extends LitElement {
     }
     return html`
       <div class="seller-row">
-        <md-icon style="font-size: 16px; color: var(--md-sys-color-primary);">verified</md-icon>
+        <md-icon style="font-size: 1rem; color: var(--md-sys-color-primary);">verified</md-icon>
         <span>Official Store</span>
       </div>
     `

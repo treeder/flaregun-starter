@@ -157,8 +157,9 @@ export class CartButton extends LitElement {
       .error-banner {
         padding: 10px 12px;
         border-radius: 8px;
-        background: #ffebee;
-        color: #c62828;
+        background: var(--md-sys-color-error-container, #ffdad6);
+        color: var(--md-sys-color-on-error-container, #93000a);
+        border: 1px solid var(--md-sys-color-error-outline, #ba1a1a);
         font-size: 0.9rem;
       }
     `,
@@ -374,7 +375,7 @@ export class CartButton extends LitElement {
             this.completedOrder
               ? html`
                   <div class="confirmation-banner" role="status" aria-live="polite">
-                    <md-icon style="font-size: 40px;">check_circle</md-icon>
+                    <md-icon style="font-size: 2.5rem;">check_circle</md-icon>
                     <div class="title-large" style="font-weight: 700;">
                       Thank you, ${this.completedOrder.customerName}!
                     </div>
@@ -397,7 +398,7 @@ export class CartButton extends LitElement {
               : items.length === 0
                 ? html`
                     <div class="flex col aic jcc p24 g12 text-center">
-                      <md-icon style="font-size: 44px; color: var(--md-sys-color-outline);">shopping_cart</md-icon>
+                      <md-icon style="font-size: 2.75rem; color: var(--md-sys-color-outline);">shopping_cart</md-icon>
                       <div class="title-medium">Your cart is empty</div>
                       <div class="text-muted">
                         Browse the marketplace and add products to test KV cart persistence and checkout.

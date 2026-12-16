@@ -31,7 +31,7 @@ export class AvatarMenu extends LitElement {
         padding: 0;
         overflow: hidden;
         font-weight: 600;
-        font-size: 15px;
+        font-size: 0.9375rem;
         transition:
           box-shadow 0.2s,
           border-color 0.2s,
@@ -56,11 +56,11 @@ export class AvatarMenu extends LitElement {
       }
       .menu-name {
         font-weight: 600;
-        font-size: 14px;
+        font-size: 0.875rem;
         color: var(--md-sys-color-on-surface, #1c1b1f);
       }
       .menu-email {
-        font-size: 12px;
+        font-size: 0.75rem;
         color: var(--md-sys-color-on-surface-variant, #49454f);
         overflow: hidden;
         text-overflow: ellipsis;

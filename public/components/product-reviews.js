@@ -51,10 +51,10 @@ export class ProductReviews extends LitElement {
       .stars-inline {
         display: inline-flex;
         align-items: center;
-        color: #d97706;
+        color: var(--md-sys-color-warning, #945200);
       }
       .stars-inline md-icon {
-        font-size: 18px;
+        font-size: 1.125rem;
       }
       .reviews-list {
         list-style: none;
@@ -75,7 +75,7 @@ export class ProductReviews extends LitElement {
         align-items: center;
         justify-content: center;
         font-weight: 700;
-        font-size: 13px;
+        font-size: 0.8125rem;
         flex-shrink: 0;
       }
     `,

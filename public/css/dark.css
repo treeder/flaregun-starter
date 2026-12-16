@@ -49,5 +49,39 @@
   --md-sys-color-surface-container: rgb(28 32 36);
   --md-sys-color-surface-container-high: rgb(39 42 46);
   --md-sys-color-surface-container-highest: rgb(49 53 57);
-  --success-color: #81c784;
+
+  /* semantic status - dark (WCAG 2.2 AA) */
+  --md-sys-color-success: #6ee799;
+  --md-sys-color-on-success: #063b1a;
+  --md-sys-color-success-container: #124524;
+  --md-sys-color-on-success-container: #c8f7d6;
+  --md-sys-color-success-outline: #4cc378;
+
+  --md-sys-color-warning: #fbbf24;
+  --md-sys-color-on-warning: #3f2200;
+  --md-sys-color-warning-container: #4d2b00;
+  --md-sys-color-on-warning-container: #fde68a;
+  --md-sys-color-warning-outline: #d99714;
+
+  --md-sys-color-info: #7cc8ff;
+  --md-sys-color-on-info: #003355;
+  --md-sys-color-info-container: #00446e;
+  --md-sys-color-on-info-container: #d4ecff;
+  --md-sys-color-info-outline: #4fa8e8;
+
+  --md-sys-color-purple: #ddb8ff;
+  --md-sys-color-on-purple: #430080;
+  --md-sys-color-purple-container: #531499;
+  --md-sys-color-on-purple-container: #f4e6ff;
+  --md-sys-color-purple-outline: #b47ef0;
+
+  --md-sys-color-neutral: #d4d4db;
+  --md-sys-color-on-neutral: #1b1b1f;
+  --md-sys-color-neutral-container: #3a3b43;
+  --md-sys-color-on-neutral-container: #edeaef;
+  --md-sys-color-neutral-outline: #90909a;
+
+  --md-sys-color-error-outline: #ff897d;
+
+  --success-color: var(--md-sys-color-success);
 }

@@ -157,7 +157,7 @@ export function landingStyles() {
     }
 
     .hero-eyebrow md-icon {
-      font-size: 18px;
+      font-size: 1.125rem;
       color: var(--md-sys-color-primary);
     }
 
@@ -269,7 +269,7 @@ export function landingStyles() {
     }
 
     .section-kicker md-icon {
-      font-size: 16px;
+      font-size: 1rem;
     }
 
     .section-heading {
@@ -499,7 +499,7 @@ export function landingStyles() {
     }
 
     .bento-link md-icon {
-      font-size: 17px;
+      font-size: 1.0625rem;
     }
 
     /* Live Marketplace Showcase Section */
@@ -536,7 +536,7 @@ export function landingStyles() {
     }
 
     .stack-chip md-icon {
-      font-size: 15px;
+      font-size: 0.9375rem;
       color: var(--md-sys-color-primary);
     }
 

@@ -33,16 +33,7 @@ export class OrdersPage extends LitElement {
         align-items: center;
         gap: 12px;
       }
-      .status-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        font-size: 12px;
-        font-weight: 600;
-        padding: 4px 12px;
-        border-radius: 999px;
-        background: #e8f5e9;
-        color: #2e7d32;
+      .order-status-pill {
         text-transform: capitalize;
       }
       .order-items {
@@ -146,7 +137,7 @@ export class OrdersPage extends LitElement {
       return html`
         <md-card class="p24 text-center">
           <div class="flex col aic g16 p16">
-            <md-icon style="font-size: 44px; color: var(--md-sys-color-primary);">receipt_long</md-icon>
+            <md-icon style="font-size: 2.75rem; color: var(--md-sys-color-primary);">receipt_long</md-icon>
             <h1 class="headline-small" style="margin: 0;">Sign in to View Your Orders</h1>
             <p class="text-muted" style="margin: 0; max-width: 460px;">
               Your order history and confirmation receipts are tied to your account.
@@ -189,7 +180,7 @@ export class OrdersPage extends LitElement {
               ? html`
                   <md-card class="p24 text-center">
                     <div class="flex col aic g12 p16">
-                      <md-icon style="font-size: 44px; color: var(--md-sys-color-outline);">shopping_bag</md-icon>
+                      <md-icon style="font-size: 2.75rem; color: var(--md-sys-color-outline);">shopping_bag</md-icon>
                       <div class="title-medium">No orders yet</div>
                       <div class="text-muted">
                         Add items from the marketplace to your cart and complete a demo checkout.
@@ -216,8 +207,8 @@ export class OrdersPage extends LitElement {
                                     <h2 class="title-medium" style="margin: 0; font-weight: 700;">
                                       ${order.orderNumber}
                                     </h2>
-                                    <span class="status-pill">
-                                      <md-icon style="font-size: 15px;">check_circle</md-icon>
+                                    <span class="status-pill status-success order-status-pill">
+                                      <md-icon style="font-size: 0.9375rem;">check_circle</md-icon>
                                       ${order.status || 'confirmed'}
                                     </span>
                                   </div>

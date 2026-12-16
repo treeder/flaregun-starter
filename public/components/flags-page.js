@@ -51,7 +51,7 @@ export class FlagsPage extends LitElement {
       }
       .flag-name {
         font-family: monospace;
-        font-size: 14px;
+        font-size: 0.875rem;
         font-weight: 600;
         color: var(--md-sys-color-on-surface, #1c1b1f);
         word-break: break-all;
@@ -59,18 +59,18 @@ export class FlagsPage extends LitElement {
       .feedback-msg {
         padding: 10px 14px;
         border-radius: 6px;
-        font-size: 13px;
+        font-size: 0.8125rem;
         font-weight: 500;
       }
       .feedback-success {
-        background: #e8f5e9;
-        color: #2e7d32;
-        border: 1px solid #c8e6c9;
+        background: var(--md-sys-color-success-container, #d6f5df);
+        color: var(--md-sys-color-on-success-container, #0b4621);
+        border: 1px solid var(--md-sys-color-success-outline, #2b7f48);
       }
       .feedback-error {
-        background: #ffebee;
-        color: #c62828;
-        border: 1px solid #ffcdd2;
+        background: var(--md-sys-color-error-container, #ffdad6);
+        color: var(--md-sys-color-on-error-container, #93000a);
+        border: 1px solid var(--md-sys-color-error-outline, #ba1a1a);
       }
       md-icon-button.error {
         --md-icon-button-icon-color: var(--error-color, var(--md-sys-color-error, #ba1a1a));

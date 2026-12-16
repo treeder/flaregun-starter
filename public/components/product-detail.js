@@ -54,7 +54,7 @@ export class ProductDetail extends LitElement {
         gap: 16px;
       }
       .category-tag {
-        font-size: 12px;
+        font-size: 0.75rem;
         padding: 4px 12px;
         border-radius: 16px;
         background: var(--md-sys-color-surface-container-high, #ece6f0);
@@ -63,7 +63,7 @@ export class ProductDetail extends LitElement {
         font-weight: 500;
       }
       .sale-badge {
-        font-size: 12px;
+        font-size: 0.75rem;
         padding: 4px 12px;
         border-radius: 16px;
         background: var(--md-sys-color-tertiary-container, #ffd8e4);
@@ -71,40 +71,45 @@ export class ProductDetail extends LitElement {
         font-weight: 600;
       }
       .draft-badge {
-        font-size: 12px;
+        font-size: 0.75rem;
         padding: 4px 12px;
         border-radius: 16px;
-        background: #fff3e0;
-        color: #e65100;
+        background: var(--md-sys-color-warning-container, #ffedd5);
+        color: var(--md-sys-color-on-warning-container, #693800);
+        border: 1px solid var(--md-sys-color-warning-outline, #a85d00);
         font-weight: 600;
       }
       .stock-tag {
-        font-size: 12px;
+        font-size: 0.75rem;
         padding: 4px 12px;
         border-radius: 16px;
         font-weight: 500;
+        border: 1px solid transparent;
       }
       .in-stock {
-        background: #e8f5e9;
-        color: #2e7d32;
+        background: var(--md-sys-color-success-container, #d6f5df);
+        color: var(--md-sys-color-on-success-container, #0b4621);
+        border-color: var(--md-sys-color-success-outline, #2b7f48);
       }
       .out-of-stock {
-        background: #ffebee;
-        color: #c62828;
+        background: var(--md-sys-color-error-container, #ffdad6);
+        color: var(--md-sys-color-on-error-container, #93000a);
+        border-color: var(--md-sys-color-error-outline, #ba1a1a);
       }
       .rating-pill {
         display: inline-flex;
         align-items: center;
         gap: 4px;
-        font-size: 13px;
+        font-size: 0.8125rem;
         font-weight: 600;
-        color: #b45309;
-        background: #fef3c7;
+        color: var(--md-sys-color-on-warning-container, #693800);
+        background: var(--md-sys-color-warning-container, #ffedd5);
+        border: 1px solid var(--md-sys-color-warning-outline, #a85d00);
         padding: 4px 10px;
         border-radius: 16px;
       }
       .rating-pill md-icon {
-        font-size: 16px;
+        font-size: 1rem;
       }
       .seller-chip {
         display: inline-flex;
@@ -123,7 +128,7 @@ export class ProductDetail extends LitElement {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 12px;
+        font-size: 0.75rem;
         font-weight: 700;
       }
       .qty-stepper {
@@ -411,7 +416,7 @@ export class ProductDetail extends LitElement {
                       `
                     : html`
                         <div class="seller-chip">
-                          <md-icon style="font-size: 18px; color: var(--md-sys-color-primary);">verified</md-icon>
+                          <md-icon style="font-size: 1.125rem; color: var(--md-sys-color-primary);">verified</md-icon>
                           <span>Sold by <strong>Flaregun Official Store</strong></span>
                         </div>
                       `
