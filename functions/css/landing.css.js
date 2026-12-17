@@ -26,9 +26,11 @@ export function landingStyles() {
     }
 
     .topnav-inner {
-      max-inline-size: 1160px;
+      max-inline-size: var(--page-max-width);
       margin-inline: auto;
       inline-size: 100%;
+      padding-inline: var(--page-gutter);
+      box-sizing: border-box;
       display: flex;
       align-items: safe center;
       justify-content: space-between;
@@ -61,10 +63,11 @@ export function landingStyles() {
 
     /* Landing page shell */
     .landing-shell {
-      max-inline-size: 1160px;
+      inline-size: 100%;
+      max-inline-size: var(--page-max-width);
       margin-inline: auto;
       padding-block: clamp(16px, 2.5vw, 28px) 24px;
-      padding-inline: clamp(16px, 3vw, 24px);
+      padding-inline: var(--page-gutter);
       display: flex;
       flex-direction: column;
       gap: clamp(36px, 5vw, 60px);

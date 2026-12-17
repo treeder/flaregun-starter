@@ -19,7 +19,7 @@ function render(d) {
       import 'material/icon/icon.js'
     </script>
 
-    <div class="flex col g20 p16" style="max-width: 1120px; margin: 0 auto;">
+    <div class="page-container flex col g20">
       <div class="flex jcsb aic flexw g12">
         <div class="flex col g4">
           <h1 class="headline-medium" style="margin: 0; font-weight: 600;">Products Catalog</h1>

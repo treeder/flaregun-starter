@@ -39,9 +39,9 @@ export class MaterialDemo extends LitElement {
     css`
       :host {
         display: block;
-        width: 100%;
-        max-width: 1100px;
-        margin: 0 auto;
+        inline-size: 100%;
+        max-inline-size: var(--page-max-width, 1200px);
+        margin-inline: auto;
       }
       .demo-section {
         display: flex;

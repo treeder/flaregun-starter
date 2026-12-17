@@ -54,6 +54,29 @@ test('landing page styles are served in /css/styles.css and excluded from shadow
   expect(cssText).toContain('.bento-grid')
   expect(cssText).toContain('.topnav-inner')
   expect(cssText).toContain('color-scheme: light dark')
+  expect(cssText).toContain('--page-max-width: 1200px;')
+  expect(cssText).toContain('--page-gutter:')
+
+  // Verify topnav, landing shell, footer, and shared page containers all use the same max-width, gutter, and border-box model
+  for (const selector of ['.topnav-inner', '.landing-shell', '.site-footer-inner', '.page-container']) {
+    const escaped = selector.replace('.', '\\.')
+    const match = cssText.match(new RegExp(`${escaped}\\s*\\{([^}]+)\\}`))
+    expect(match, `expected CSS rule for ${selector}`).toBeTruthy()
+    const body = match[1]
+    expect(body).toContain('max-inline-size: var(--page-max-width)')
+    expect(body).toContain('padding-inline: var(--page-gutter)')
+    expect(body).toContain('box-sizing: border-box')
+  }
+
+  // Ensure outer .topnav does not re-introduce horizontal padding via .p16
+  const homeHtml = await (await fetch(`${baseUrl}/`)).text()
+  expect(homeHtml).toContain('<header class="topnav">')
+  expect(homeHtml).not.toContain('class="topnav p16"')
+
+  for (const route of ['/products', '/demo', '/orders', '/signin']) {
+    const pageHtml = await (await fetch(`${baseUrl}${route}`)).text()
+    expect(pageHtml, `expected ${route} to use .page-container`).toContain('class="page-container')
+  }
 
   const shadowCssRes = await fetch(`${baseUrl}/css/styles.js`)
   expect(shadowCssRes.status).toBe(200)

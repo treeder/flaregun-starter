@@ -13,7 +13,7 @@ function render(d) {
       import '/components/material-demo.js'
     </script>
 
-    <div class="flex col p16 mt12">
+    <div class="page-container flex col mt12">
       <material-demo></material-demo>
     </div>
   `

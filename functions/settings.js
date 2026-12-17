@@ -22,7 +22,7 @@ function render(d) {
       import '/components/settings-page.js'
     </script>
 
-    <div class="flex col aic jcc p16 mt20">
+    <div class="page-container flex col aic jcc mt20">
       <settings-page user="${stringifyAttribute(d.user)}"></settings-page>
     </div>
   `

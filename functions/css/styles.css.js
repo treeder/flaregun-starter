@@ -32,6 +32,9 @@ export function root(d) {
 
       --md-card-container-color: var(--md-sys-color-surface, #ffffff);
 
+      --page-max-width: 1200px;
+      --page-gutter: clamp(16px, 3vw, 24px);
+
       ${typescaleTokens()}
     }
 
@@ -52,8 +55,18 @@ export function root(d) {
       padding-block-end: 48px;
     }
 
+    .page-container {
+      inline-size: 100%;
+      max-inline-size: var(--page-max-width);
+      margin-inline: auto;
+      padding-block: 16px;
+      padding-inline: var(--page-gutter);
+      box-sizing: border-box;
+    }
+
     .topnav {
-      padding: 16px;
+      padding-block: 16px;
+      padding-inline: 0;
     }
 
     .topnav a {
@@ -90,10 +103,12 @@ export function root(d) {
     }
 
     .site-footer-inner {
-      max-inline-size: 1160px;
+      inline-size: 100%;
+      max-inline-size: var(--page-max-width);
       margin-inline: auto;
       padding-block: 48px 28px;
-      padding-inline: 24px;
+      padding-inline: var(--page-gutter);
+      box-sizing: border-box;
       display: flex;
       flex-direction: column;
       gap: 28px;
