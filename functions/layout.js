@@ -63,7 +63,7 @@ export async function layout(d) {
           import 'material/divider/divider.js'
           import 'material/icon/icon.js'
         </script>
-        <header class="topnav p16">
+        <header class="topnav">
           <div class="topnav-inner">
             <div class="flex g16 aic flexw">
               <a href="/" class="brand-link">

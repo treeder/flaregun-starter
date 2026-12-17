@@ -27,7 +27,7 @@ function render(d) {
       import '/components/sign-in.js'
     </script>
 
-    <div class="flex col aic jcc p16 mt40">
+    <div class="page-container flex col aic jcc mt40">
       <h1 class="headline-medium mb24" style="margin-block-start: 0;">Sign In</h1>
       ${
         d.user

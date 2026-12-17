@@ -89,14 +89,16 @@ test('styles define white card on off-white background', async () => {
   expect(darkText).toContain('--success-color: var(--md-sys-color-success)')
 })
 
-test('navbar includes padding for demo', async () => {
+test('navbar includes vertical padding and aligned inner container gutter', async () => {
   const res = await fetch(`${baseUrl}/`)
   expect(res.status).toBe(200)
   const html = await res.text()
-  expect(html).toMatch(/class="[^"]*topnav[^"]*p16[^"]*"/)
+  expect(html).toContain('<header class="topnav">')
+  expect(html).toContain('<div class="topnav-inner">')
 
   const cssRes = await fetch(`${baseUrl}/css/styles.css`)
   expect(cssRes.status).toBe(200)
   const cssText = await cssRes.text()
-  expect(cssText).toMatch(/\.topnav\s*\{[^}]*padding:\s*16px;/)
+  expect(cssText).toMatch(/\.topnav\s*\{[^}]*padding-block:\s*16px;/)
+  expect(cssText).toMatch(/\.topnav-inner\s*\{[^}]*padding-inline:\s*var\(--page-gutter\);/)
 })

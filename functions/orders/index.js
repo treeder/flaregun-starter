@@ -15,7 +15,7 @@ function render(d) {
       import '/components/orders-page.js'
     </script>
 
-    <div class="flex col g20 p16" style="max-width: 960px; margin: 0 auto;">
+    <div class="page-container flex col g20">
       <orders-page user="${userAttr}"></orders-page>
     </div>
   `
