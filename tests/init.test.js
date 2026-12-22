@@ -53,7 +53,7 @@ describe('initRequest', () => {
     }
     await initRequest(withFrom)
     expect(withFrom.data.mailer).toBeInstanceOf(CloudflareMailer)
-    expect(withFrom.data.mailer.from).toBe('Flaregun <noreply@example.com>')
+    expect(withFrom.data.mailer.from).toEqual({ email: 'noreply@example.com', name: 'Flaregun' })
   })
 
   it('detects dev environment for localhost', async () => {
