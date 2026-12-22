@@ -21,6 +21,19 @@ test('Settings Flags page and user.data.flags json_patch integration tests', asy
   const signinHtml = await signinPageRes.text()
   expect(signinHtml).toContain('afterLoginHref="/settings/flags?setFlag=newflag"')
 
+  // 1c. Multi-parameter query string stays percent-encoded inside redirect and HTML-escaped on /signin
+  const unauthMultiFlagRes = await fetch(`${baseURL}/settings/flags?setFlag=flag_a&setFlag=flag_b`, {
+    redirect: 'manual',
+  })
+  expect(unauthMultiFlagRes.status).toBe(302)
+  const multiSigninLocation = unauthMultiFlagRes.headers.get('location')
+  expect(multiSigninLocation).toBe('/signin?redirect=%2Fsettings%2Fflags%3FsetFlag%3Dflag_a%26setFlag%3Dflag_b')
+
+  const multiSigninPageRes = await fetch(`${baseURL}${multiSigninLocation}`)
+  expect(multiSigninPageRes.status).toBe(200)
+  const multiSigninHtml = await multiSigninPageRes.text()
+  expect(multiSigninHtml).toContain('afterLoginHref="/settings/flags?setFlag=flag_a&amp;setFlag=flag_b"')
+
   // 2. Authenticate user via email magic link flow
   const email = `test-flags-${Date.now()}@example.com`
   const startRes = await fetch(`${baseURL}/auth/email/start`, {
@@ -174,6 +187,13 @@ test('Settings Flags page and user.data.flags json_patch integration tests', asy
   expect(setFlagPageRes.status).toBe(200)
   const setFlagPageHtml = await setFlagPageRes.text()
   expect(setFlagPageHtml).toContain('<flags-page')
+
+  const afterGetMeRes = await fetch(`${baseURL}/v1/users/me`, {
+    headers: { Cookie: cookieHeader },
+  })
+  expect(afterGetMeRes.status).toBe(200)
+  const afterGetMeData = await afterGetMeRes.json()
+  expect(afterGetMeData.user.data.flags).toEqual({ my_flag: true })
 
   const flagsPageJsRes = await fetch(`${baseURL}/components/flags-page.js`)
   expect(flagsPageJsRes.status).toBe(200)
