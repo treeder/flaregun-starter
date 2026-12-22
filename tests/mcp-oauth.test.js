@@ -729,6 +729,110 @@ test('MCP read scope enforcement and client grant_types/scopes restrictions', as
   })
   expect(promptBlocked.status).toBe(403)
   expect((await promptBlocked.json()).error.code).toBe(-32003)
+
+  // Full-scope client: verify read-denied strips write AND explicit "mcp write" token never implies "read"
+  const fullRegRes = await fetch(`${baseUrl}/oauth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      client_name: 'Full Scope Client',
+      redirect_uris: ['http://127.0.0.1/full-cb'],
+      scope: 'mcp read write',
+    }),
+  })
+  expect(fullRegRes.status).toBe(201)
+  const fullClient = await fullRegRes.json()
+
+  // (a) Request mcp read write, submit mcp + write (denying read) -> authorize.js strips write
+  const pkceA = await createPkcePair()
+  const fullConsentRes = await fetch(
+    `${baseUrl}/oauth/authorize?${new URLSearchParams({
+      response_type: 'code',
+      client_id: fullClient.client_id,
+      redirect_uri: 'http://127.0.0.1/full-cb',
+      code_challenge: pkceA.challenge,
+      code_challenge_method: 'S256',
+      scope: 'mcp read write',
+    })}`,
+    { headers: { Cookie: user.cookie } },
+  )
+  const fullConsentToken = extractConsentToken(await fullConsentRes.text())
+  const denyReadParams = new URLSearchParams({
+    consent_token: fullConsentToken,
+    decision: 'approve',
+    scopes_submitted: '1',
+    scope: 'mcp',
+  })
+  denyReadParams.append('scope', 'write')
+  const denyReadApprove = await fetch(`${baseUrl}/oauth/authorize`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: user.cookie },
+    body: denyReadParams,
+    redirect: 'manual',
+  })
+  const denyReadCode = new URL(denyReadApprove.headers.get('location')).searchParams.get('code')
+  const denyReadTokRes = await fetch(`${baseUrl}/oauth/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code: denyReadCode,
+      redirect_uri: 'http://127.0.0.1/full-cb',
+      client_id: fullClient.client_id,
+      code_verifier: pkceA.verifier,
+    }),
+  })
+  expect(denyReadTokRes.status).toBe(200)
+  expect((await denyReadTokRes.json()).scope).toBe('mcp')
+
+  // (b) Request scope="mcp write" directly (omitting read) -> token cannot read user data
+  const pkceB = await createPkcePair()
+  const writeOnlyConsentRes = await fetch(
+    `${baseUrl}/oauth/authorize?${new URLSearchParams({
+      response_type: 'code',
+      client_id: fullClient.client_id,
+      redirect_uri: 'http://127.0.0.1/full-cb',
+      code_challenge: pkceB.challenge,
+      code_challenge_method: 'S256',
+      scope: 'mcp write',
+    })}`,
+    { headers: { Cookie: user.cookie } },
+  )
+  const writeOnlyConsentToken = extractConsentToken(await writeOnlyConsentRes.text())
+  const writeOnlyApprove = await fetch(`${baseUrl}/oauth/authorize`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: user.cookie },
+    body: new URLSearchParams({ consent_token: writeOnlyConsentToken, decision: 'approve' }),
+    redirect: 'manual',
+  })
+  const writeOnlyCode = new URL(writeOnlyApprove.headers.get('location')).searchParams.get('code')
+  const writeOnlyTokRes = await fetch(`${baseUrl}/oauth/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code: writeOnlyCode,
+      redirect_uri: 'http://127.0.0.1/full-cb',
+      client_id: fullClient.client_id,
+      code_verifier: pkceB.verifier,
+    }),
+  })
+  expect(writeOnlyTokRes.status).toBe(200)
+  const writeOnlyTok = await writeOnlyTokRes.json()
+  expect(writeOnlyTok.scope).toBe('mcp write')
+
+  const writeOnlyReadBlocked = await fetch(`${baseUrl}/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${writeOnlyTok.access_token}` },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 'wo-read',
+      method: 'resources/read',
+      params: { uri: 'flaregun://user/me' },
+    }),
+  })
+  expect(writeOnlyReadBlocked.status).toBe(403)
+  expect((await writeOnlyReadBlocked.json()).error.code).toBe(-32003)
 })
 
 test('CIMD validation, SSRF mitigation, caching, and PKCE helper checks', async () => {

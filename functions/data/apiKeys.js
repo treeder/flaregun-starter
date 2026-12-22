@@ -133,7 +133,7 @@ export function hasApiKeyScope(c, scope) {
   if (!c.data.apiKey && !c.data.oauthToken) return true
   const scopes = c.data.apiKey ? getApiKeyScopes(c.data.apiKey) : getOAuthTokenScopes(c.data.oauthToken)
   if (scopes.includes('*') || scopes.includes(scope)) return true
-  if (scope === 'read') {
+  if (scope === 'read' && c.data.apiKey) {
     return scopes.includes('write')
   }
   return false

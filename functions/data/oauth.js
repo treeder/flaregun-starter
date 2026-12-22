@@ -288,10 +288,10 @@ export async function consumeSingleUseOAuthCode(c, kind, rawToken) {
 
 export async function revokeOAuthTokenRecord(c, record) {
   if (!record) return
+  await c.data.d1.delete(OAuthToken, record.id)
   if (record.accessTokenHash) {
     await c.data.kv.delete(`oauthToken:${record.accessTokenHash}`)
   }
-  await c.data.d1.delete(OAuthToken, record.id)
 }
 
 export function formatOAuthToken(record) {
