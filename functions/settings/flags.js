@@ -2,10 +2,15 @@ import { html, stringifyAttribute } from 'rend'
 
 export async function onRequestGet(c) {
   if (!c.data.user) {
+    const url = new URL(c.request.url)
+    const redirectPath = `${url.pathname}${url.search}`
+    const location = url.search
+      ? `/signin?redirect=${encodeURIComponent(redirectPath)}`
+      : `/signin?redirect=${redirectPath}`
     return new Response(null, {
       status: 302,
       headers: {
-        Location: '/signin?redirect=/settings/flags',
+        Location: location,
       },
     })
   }

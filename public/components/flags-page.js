@@ -8,6 +8,7 @@ import 'material/divider/divider.js'
 import '/components/confirm-dialog.js'
 import { styles } from '/css/styles.js'
 import { api } from 'api'
+import { isForbiddenFlagName, parseSetFlagParams } from './flags-utils.js'
 
 export class FlagsPage extends LitElement {
   static styles = [
@@ -106,6 +107,7 @@ export class FlagsPage extends LitElement {
     this.user = {}
     this.loading = false
     this.message = null
+    this._queryFlagsApplied = false
   }
 
   async connectedCallback() {
@@ -114,6 +116,7 @@ export class FlagsPage extends LitElement {
     if (!this.user?.id) {
       await this.fetchUser()
     }
+    await this.applyQueryFlags()
   }
 
   initUser() {
@@ -168,6 +171,96 @@ export class FlagsPage extends LitElement {
     }
   }
 
+  clearSetFlagParam() {
+    if (typeof window === 'undefined' || !window.history?.replaceState) return
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has('setFlag')) return
+    url.searchParams.delete('setFlag')
+    const cleanUrl = `${url.pathname}${url.search}${url.hash}`
+    window.history.replaceState(window.history.state, '', cleanUrl)
+  }
+
+  async enableFlags(flagNames) {
+    const flagsPatch = Object.create(null)
+    for (const name of flagNames) {
+      flagsPatch[name] = true
+    }
+
+    const res = await api('/v1/users/me', {
+      method: 'POST',
+      body: {
+        user: {
+          data: {
+            flags: flagsPatch,
+          },
+        },
+      },
+    })
+
+    if (res?.user) {
+      this.user = res.user
+    } else {
+      const currentFlags =
+        this.user?.data?.flags && typeof this.user.data.flags === 'object' && !Array.isArray(this.user.data.flags)
+          ? { ...this.user.data.flags, ...flagsPatch }
+          : { ...flagsPatch }
+      this.user = {
+        ...this.user,
+        data: {
+          ...(this.user?.data || {}),
+          flags: currentFlags,
+        },
+      }
+    }
+  }
+
+  async applyQueryFlags() {
+    if (this._queryFlagsApplied || typeof window === 'undefined') return
+    const requestedFlags = parseSetFlagParams(window.location.search)
+    if (requestedFlags.length === 0) {
+      if (new URLSearchParams(window.location.search).has('setFlag')) {
+        this.clearSetFlagParam()
+      }
+      return
+    }
+    this._queryFlagsApplied = true
+
+    const existingFlags = new Set(this.flags)
+    const flagsToAdd = requestedFlags.filter((flag) => !existingFlags.has(flag))
+
+    if (flagsToAdd.length === 0) {
+      this.clearSetFlagParam()
+      this.message = {
+        type: 'success',
+        text:
+          requestedFlags.length === 1
+            ? `Flag "${requestedFlags[0]}" is already enabled.`
+            : `Flags "${requestedFlags.join('", "')}" are already enabled.`,
+      }
+      this.requestUpdate()
+      return
+    }
+
+    this.loading = true
+    this.message = null
+
+    try {
+      await this.enableFlags(flagsToAdd)
+      this.clearSetFlagParam()
+      this.message = {
+        type: 'success',
+        text:
+          flagsToAdd.length === 1 ? `Flag "${flagsToAdd[0]}" enabled.` : `Flags "${flagsToAdd.join('", "')}" enabled.`,
+      }
+    } catch (err) {
+      console.error(err)
+      this.message = { type: 'error', text: err.message || 'Failed to enable flag' }
+    } finally {
+      this.loading = false
+      this.requestUpdate()
+    }
+  }
+
   async addFlag(e) {
     if (e) e.preventDefault()
     if (this.loading) return
@@ -176,6 +269,11 @@ export class FlagsPage extends LitElement {
 
     if (!flagName) {
       this.message = { type: 'error', text: 'Please enter a flag name.' }
+      return
+    }
+
+    if (isForbiddenFlagName(flagName)) {
+      this.message = { type: 'error', text: `Invalid flag name "${flagName}".` }
       return
     }
 
@@ -188,34 +286,7 @@ export class FlagsPage extends LitElement {
     this.message = null
 
     try {
-      const res = await api('/v1/users/me', {
-        method: 'POST',
-        body: {
-          user: {
-            data: {
-              flags: {
-                [flagName]: true,
-              },
-            },
-          },
-        },
-      })
-
-      if (res?.user) {
-        this.user = res.user
-      } else {
-        const currentFlags =
-          this.user?.data?.flags && typeof this.user.data.flags === 'object' && !Array.isArray(this.user.data.flags)
-            ? { ...this.user.data.flags, [flagName]: true }
-            : { [flagName]: true }
-        this.user = {
-          ...this.user,
-          data: {
-            ...(this.user?.data || {}),
-            flags: currentFlags,
-          },
-        }
-      }
+      await this.enableFlags([flagName])
 
       if (input) {
         input.value = ''

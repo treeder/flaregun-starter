@@ -1,5 +1,6 @@
 import { test, expect } from 'vitest'
 import { baseUrl as defaultBaseURL } from './helper.js'
+import { parseSetFlagParams, isForbiddenFlagName } from '../public/components/flags-utils.js'
 
 test('Settings Flags page and user.data.flags json_patch integration tests', async () => {
   const baseURL = defaultBaseURL
@@ -8,6 +9,30 @@ test('Settings Flags page and user.data.flags json_patch integration tests', asy
   const unauthRes = await fetch(`${baseURL}/settings/flags`, { redirect: 'manual' })
   expect(unauthRes.status).toBe(302)
   expect(unauthRes.headers.get('location')).toBe('/signin?redirect=/settings/flags')
+
+  // 1b. Unauthenticated request with ?setFlag=newflag preserves query params through /signin redirect
+  const unauthSetFlagRes = await fetch(`${baseURL}/settings/flags?setFlag=newflag`, { redirect: 'manual' })
+  expect(unauthSetFlagRes.status).toBe(302)
+  const signinLocation = unauthSetFlagRes.headers.get('location')
+  expect(signinLocation).toBe('/signin?redirect=%2Fsettings%2Fflags%3FsetFlag%3Dnewflag')
+
+  const signinPageRes = await fetch(`${baseURL}${signinLocation}`)
+  expect(signinPageRes.status).toBe(200)
+  const signinHtml = await signinPageRes.text()
+  expect(signinHtml).toContain('afterLoginHref="/settings/flags?setFlag=newflag"')
+
+  // 1c. Multi-parameter query string stays percent-encoded inside redirect and HTML-escaped on /signin
+  const unauthMultiFlagRes = await fetch(`${baseURL}/settings/flags?setFlag=flag_a&setFlag=flag_b`, {
+    redirect: 'manual',
+  })
+  expect(unauthMultiFlagRes.status).toBe(302)
+  const multiSigninLocation = unauthMultiFlagRes.headers.get('location')
+  expect(multiSigninLocation).toBe('/signin?redirect=%2Fsettings%2Fflags%3FsetFlag%3Dflag_a%26setFlag%3Dflag_b')
+
+  const multiSigninPageRes = await fetch(`${baseURL}${multiSigninLocation}`)
+  expect(multiSigninPageRes.status).toBe(200)
+  const multiSigninHtml = await multiSigninPageRes.text()
+  expect(multiSigninHtml).toContain('afterLoginHref="/settings/flags?setFlag=flag_a&amp;setFlag=flag_b"')
 
   // 2. Authenticate user via email magic link flow
   const email = `test-flags-${Date.now()}@example.com`
@@ -154,4 +179,43 @@ test('Settings Flags page and user.data.flags json_patch integration tests', asy
     headers: { Cookie: cookieHeader },
   })
   expect(noSeparateEndpointRes.status).toBe(404)
+
+  // 15. Authenticated /settings/flags?setFlag=newflag serves flags-page and flags-utils without mutating on GET
+  const setFlagPageRes = await fetch(`${baseURL}/settings/flags?setFlag=newflag`, {
+    headers: { Cookie: cookieHeader },
+  })
+  expect(setFlagPageRes.status).toBe(200)
+  const setFlagPageHtml = await setFlagPageRes.text()
+  expect(setFlagPageHtml).toContain('<flags-page')
+
+  const afterGetMeRes = await fetch(`${baseURL}/v1/users/me`, {
+    headers: { Cookie: cookieHeader },
+  })
+  expect(afterGetMeRes.status).toBe(200)
+  const afterGetMeData = await afterGetMeRes.json()
+  expect(afterGetMeData.user.data.flags).toEqual({ my_flag: true })
+
+  const flagsPageJsRes = await fetch(`${baseURL}/components/flags-page.js`)
+  expect(flagsPageJsRes.status).toBe(200)
+  const flagsPageJs = await flagsPageJsRes.text()
+  expect(flagsPageJs).toContain('parseSetFlagParams')
+  expect(flagsPageJs).toContain('applyQueryFlags')
+  expect(flagsPageJs).toContain('replaceState')
+
+  const flagsUtilsJsRes = await fetch(`${baseURL}/components/flags-utils.js`)
+  expect(flagsUtilsJsRes.status).toBe(200)
+})
+
+test('parseSetFlagParams parses single, repeated, comma-separated, and sanitized flags', () => {
+  expect(parseSetFlagParams('?setFlag=newflag')).toEqual(['newflag'])
+  expect(parseSetFlagParams('?setFlag=flag_a&setFlag=flag_b')).toEqual(['flag_a', 'flag_b'])
+  expect(parseSetFlagParams('?setFlag=flag_a,flag_b,%20flag_a%20')).toEqual(['flag_a', 'flag_b'])
+  expect(parseSetFlagParams('?other=1&setFlag=')).toEqual([])
+  expect(parseSetFlagParams('?setFlag=__proto__&setFlag=constructor&setFlag=prototype&setFlag=valid')).toEqual([
+    'valid',
+  ])
+  expect(isForbiddenFlagName('__proto__')).toBe(true)
+  expect(isForbiddenFlagName('constructor')).toBe(true)
+  expect(isForbiddenFlagName('prototype')).toBe(true)
+  expect(isForbiddenFlagName('newflag')).toBe(false)
 })
