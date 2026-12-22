@@ -136,8 +136,14 @@ export class OAuthConsentCard extends LitElement {
     const set = new Set(this.selectedScopes)
     if (checked) {
       set.add(scope)
+      if (scope === 'write' && this.request?.scopes?.some((s) => s.scope === 'read')) {
+        set.add('read')
+      }
     } else {
       set.delete(scope)
+      if (scope === 'read') {
+        set.delete('write')
+      }
     }
     this.selectedScopes = [...set]
   }

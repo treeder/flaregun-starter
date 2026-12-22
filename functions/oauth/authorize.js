@@ -1,6 +1,11 @@
 import { nanoid } from 'nanoid'
-import { html, stringifyAttribute } from 'rend'
-import { CONSENT_TTL_SECONDS, OAUTH_SCOPE_DESCRIPTIONS } from '../data/oauth.js'
+import { html } from 'rend'
+import {
+  CONSENT_TTL_SECONDS,
+  OAUTH_SCOPE_DESCRIPTIONS,
+  consumeSingleUseOAuthCode,
+  storeSingleUseOAuthCode,
+} from '../data/oauth.js'
 import { buildRedirectUrl, createAuthorizationCode, validateAuthorizeRequest } from '../services/oauthServer.js'
 import { escapeHtml } from '../utils.js'
 
@@ -66,7 +71,7 @@ function renderConsentView(d) {
       import '/components/oauth-consent-card.js'
     </script>
     <div class="page-container flex col aic jcc mt40">
-      <oauth-consent-card request="${stringifyAttribute(payload)}"></oauth-consent-card>
+      <oauth-consent-card request="${escapeHtml(JSON.stringify(payload))}"></oauth-consent-card>
       <noscript>
         <form method="POST" action="/oauth/authorize" style="max-width: 480px; margin-top: 16px;">
           <input type="hidden" name="consent_token" value="${escapeHtml(d.consentToken)}" />
@@ -110,14 +115,16 @@ export async function onRequestGet(c) {
   }
 
   const consentToken = nanoid(32)
-  await c.data.kv.putJSON(
-    `oauthConsent:${consentToken}`,
+  await storeSingleUseOAuthCode(
+    c,
+    'consent',
+    consentToken,
     {
       userId: c.data.user.id,
       ...validation.params,
       createdAt: new Date().toISOString(),
     },
-    { expirationTtl: CONSENT_TTL_SECONDS },
+    CONSENT_TTL_SECONDS,
   )
 
   let redirectHost = validation.params.redirectUri
@@ -216,8 +223,8 @@ export async function onRequestPost(c) {
     )
   }
 
-  const consentKey = `oauthConsent:${submitted.consentToken}`
-  const consent = await c.data.kv.getJSON(consentKey)
+  // Consume consent token atomically in D1 (strictly single-use anti-CSRF)
+  const consent = await consumeSingleUseOAuthCode(c, 'consent', submitted.consentToken)
   if (!consent) {
     return await renderOAuthError(
       c,
@@ -226,9 +233,6 @@ export async function onRequestPost(c) {
       400,
     )
   }
-
-  // Consume consent token immediately (single-use anti-CSRF)
-  await c.data.kv.delete(consentKey)
 
   if (consent.userId !== c.data.user.id) {
     return await renderOAuthError(
@@ -260,6 +264,10 @@ export async function onRequestPost(c) {
     grantedScopes = [...new Set(submitted.scopes.filter((s) => allowedSet.has(s)))]
     if (consent.scopes.includes('mcp') && !grantedScopes.includes('mcp')) {
       grantedScopes.unshift('mcp')
+    }
+    // Keep backend write->read implication consistent with user consent: if read was explicitly denied, do not grant write
+    if (consent.scopes.includes('read') && !grantedScopes.includes('read')) {
+      grantedScopes = grantedScopes.filter((s) => s !== 'write')
     }
     if (grantedScopes.length === 0) {
       const denyUrl = buildRedirectUrl(consent.redirectUri, {

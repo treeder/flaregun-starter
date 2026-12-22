@@ -98,6 +98,33 @@ export class OAuthToken {
   }
 }
 
+export class OAuthCode {
+  static table = 'oauthCodes'
+  static properties = {
+    id: {
+      type: String,
+      primaryKey: true,
+    },
+    kind: {
+      type: String,
+      index: true,
+    },
+    expiresAt: {
+      type: Date,
+      index: true,
+    },
+    data: {
+      type: Object,
+    },
+    createdAt: {
+      type: Date,
+    },
+    updatedAt: {
+      type: Date,
+    },
+  }
+}
+
 export function generateOAuthClientId() {
   return `${OAUTH_CLIENT_ID_PREFIX}${nanoid(24)}`
 }
@@ -216,6 +243,47 @@ export async function resolveOAuthToken(c, rawToken) {
   }
 
   return record
+}
+
+export async function storeSingleUseOAuthCode(c, kind, rawToken, payload, ttlSeconds) {
+  const codeHash = await sha256Hex(rawToken)
+  const expiresAt = new Date(Date.now() + ttlSeconds * 1000)
+  await c.data.d1.insert(OAuthCode, {
+    id: codeHash,
+    kind,
+    expiresAt,
+    data: payload,
+  })
+  c.waitUntil(
+    (async () => {
+      try {
+        await c.data.d1.prepare('DELETE FROM oauthCodes WHERE expiresAt <= ?').bind(new Date().toISOString()).run()
+      } catch (err) {
+        c.data.logger.log('Failed to prune expired oauthCodes', err)
+      }
+    })(),
+  )
+}
+
+export async function consumeSingleUseOAuthCode(c, kind, rawToken) {
+  if (typeof rawToken !== 'string' || !rawToken) return null
+  const codeHash = await sha256Hex(rawToken)
+  const row = await c.data.d1
+    .prepare('DELETE FROM oauthCodes WHERE id = ? AND kind = ? RETURNING data, expiresAt')
+    .bind(codeHash, kind)
+    .first()
+  if (!row) return null
+  if (!row.expiresAt || new Date(row.expiresAt).getTime() <= Date.now()) {
+    return null
+  }
+  if (typeof row.data === 'string') {
+    try {
+      return JSON.parse(row.data)
+    } catch {
+      return null
+    }
+  }
+  return row.data || null
 }
 
 export async function revokeOAuthTokenRecord(c, record) {

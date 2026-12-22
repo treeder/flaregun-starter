@@ -633,7 +633,7 @@ test('MCP read scope enforcement and client grant_types/scopes restrictions', as
   expect(overScopeRes.status).toBe(302)
   expect(new URL(overScopeRes.headers.get('location')).searchParams.get('error')).toBe('invalid_scope')
 
-  // Authorize with default client scopes, then user unchecks "read" on consent screen (granting only "mcp")
+  // Authorize with default client scopes, then user unchecks "read" on consent screen (even if "write" is submitted, server strips write when read is denied)
   const consentRes = await fetch(
     `${baseUrl}/oauth/authorize?${new URLSearchParams({
       response_type: 'code',
@@ -653,6 +653,7 @@ test('MCP read scope enforcement and client grant_types/scopes restrictions', as
     scopes_submitted: '1',
     scope: 'mcp',
   })
+  approveParams.append('scope', 'write')
   const approveRes = await fetch(`${baseUrl}/oauth/authorize`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: user.cookie },
@@ -756,6 +757,7 @@ test('CIMD validation, SSRF mitigation, caching, and PKCE helper checks', async 
 
   // CIMD URL format validation (including uppercase hostnames)
   expect(isCimdClientId('https://client.example.com/.well-known/oauth-client.json')).toBe(true)
+  expect(isCimdClientId('https://client.example.com/.well-known/oauth-client.json#')).toBe(false)
   expect(isCimdClientId('https://Client.Example.com/.well-known/oauth-client.json')).toBe(true)
   expect(isCimdClientId('https://Client.Example.com/a/../b.json')).toBe(false)
   expect(isCimdClientId('http://client.example.com/oauth.json')).toBe(false)
