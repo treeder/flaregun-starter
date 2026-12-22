@@ -37,7 +37,7 @@ export function normalizeEmailAddress(value, defaultName = '') {
     .trim()
   if (!cleaned) return null
 
-  const angleMatch = cleaned.match(/^([^<>]*)<\s*([^<>]*)\s*>$/)
+  const angleMatch = cleaned.match(/^([^<>]*)<([^<>]*)>$/)
   if (angleMatch) {
     const email = angleMatch[2].trim()
     if (!email) return null

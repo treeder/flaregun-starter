@@ -32,6 +32,7 @@ describe('CloudflareMailer, ConsoleMailer & formatAppFrom', () => {
     expect(formatAppFrom('   ')).toBeNull()
     expect(formatAppFrom('Name <>')).toBeNull()
     expect(formatAppFrom('Flaregun <noreply@example.com')).toBeNull()
+    expect(formatAppFrom(`<${' '.repeat(5000)}a`)).toBeNull()
     expect(formatAppFrom('Alice <alice@example.com>, Bob <bob@example.com>')).toBeNull()
     expect(formatAppFrom({ email: 'Flaregun <noreply@example.com>' })).toBeNull()
     expect(formatAppFrom('noreply@example.com')).toEqual({ email: 'noreply@example.com', name: 'Flaregun' })
