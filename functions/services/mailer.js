@@ -1,21 +1,73 @@
 import { escapeHtml } from '../utils.js'
 
 /**
- * Formats sender address with display name and strips header-injection characters.
- * Returns empty string if no sender address is provided.
- * @param {string} [fromValue]
- * @param {string} [defaultAppName='Flaregun']
- * @returns {string}
+ * Parses and normalizes an email address (plain string, `"Name <email>"`, or `{ email, name }`)
+ * into the shape expected by Cloudflare Email Service's Workers `send_email` binding
+ * (`EmailMessageBuilder`): `{ email, name }` when a display name is present, or a plain
+ * email string when no display name is set. Strips header-injection characters.
+ * Returns `null` if no email address is provided.
+ *
+ * @param {string|{ email?: string, name?: string }|null|undefined} value
+ * @param {string} [defaultName='']
+ * @returns {string|{ email: string, name: string }|null}
  */
-export function formatAppFrom(fromValue, defaultAppName = 'Flaregun') {
-  const safeAppName = String(defaultAppName || 'Flaregun')
-    .replace(/[\r\n]+/g, ' ')
-    .trim()
-  const trimmed = String(fromValue || '')
+export function normalizeEmailAddress(value, defaultName = '') {
+  if (!value) return null
+
+  const cleanName = (raw) =>
+    String(raw || '')
+      .replace(/[\r\n]+/g, ' ')
+      .trim()
+      .replace(/^"(.*)"$/, '$1')
+      .trim()
+
+  const fallbackName = cleanName(defaultName)
+
+  if (typeof value === 'object') {
+    const email = String(value.email || '')
+      .replace(/[\r\n]+/g, '')
+      .trim()
+    if (!email || email.includes('<') || email.includes('>')) return null
+    const name = cleanName(value.name) || fallbackName
+    return name ? { email, name } : email
+  }
+
+  const cleaned = String(value)
     .replace(/[\r\n]+/g, '')
     .trim()
-  if (!trimmed) return ''
-  return trimmed.includes('<') ? trimmed : `${safeAppName} <${trimmed}>`
+  if (!cleaned) return null
+
+  const angleMatch = cleaned.match(/^([^<>]*)<([^<>]*)>$/)
+  if (angleMatch) {
+    const email = angleMatch[2].trim()
+    if (!email) return null
+    const name = cleanName(angleMatch[1]) || fallbackName
+    return name ? { email, name } : email
+  }
+  if (cleaned.includes('<') || cleaned.includes('>')) return null
+
+  return fallbackName ? { email: cleaned, name: fallbackName } : cleaned
+}
+
+function normalizeRecipients(value) {
+  if (Array.isArray(value)) {
+    const normalized = value.map((addr) => normalizeEmailAddress(addr)).filter(Boolean)
+    return normalized.length > 0 ? normalized : null
+  }
+  return normalizeEmailAddress(value)
+}
+
+/**
+ * Formats sender address for Cloudflare Email Service's Workers `send_email` binding.
+ * Returns `{ email, name }` when a display name is present (falling back to `defaultAppName`),
+ * a plain email string when no display name is set, or `null` if no sender address is provided.
+ *
+ * @param {string|{ email?: string, name?: string }} [fromValue]
+ * @param {string} [defaultAppName='Flaregun']
+ * @returns {string|{ email: string, name: string }|null}
+ */
+export function formatAppFrom(fromValue, defaultAppName = 'Flaregun') {
+  return normalizeEmailAddress(fromValue, defaultAppName)
 }
 
 /**
@@ -141,14 +193,8 @@ export class CloudflareMailer {
    * @param {string} [opts.replyTo]
    */
   async send(opts = {}) {
-    const to =
-      typeof opts.to === 'string'
-        ? opts.to.replace(/[\r\n]+/g, '').trim()
-        : Array.isArray(opts.to)
-          ? opts.to.map((addr) => (typeof addr === 'string' ? addr.replace(/[\r\n]+/g, '').trim() : addr))
-          : opts.to
-
-    if (!to || (Array.isArray(to) && to.length === 0)) {
+    const to = normalizeRecipients(opts.to)
+    if (!to) {
       throw new Error('Recipient email address ("to") is required')
     }
 
@@ -156,6 +202,10 @@ export class CloudflareMailer {
     if (!from) {
       throw new Error('Sender email address ("from" or EMAIL_FROM) is required')
     }
+
+    const cc = normalizeRecipients(opts.cc)
+    const bcc = normalizeRecipients(opts.bcc)
+    const replyTo = normalizeEmailAddress(opts.replyTo)
 
     const subject = String(opts.subject || `Sign in to ${this.appName}`)
       .replace(/[\r\n]+/g, ' ')
@@ -199,9 +249,9 @@ export class CloudflareMailer {
       subject,
       ...(html ? { html } : {}),
       ...(text ? { text } : {}),
-      ...(opts.cc ? { cc: opts.cc } : {}),
-      ...(opts.bcc ? { bcc: opts.bcc } : {}),
-      ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
+      ...(cc ? { cc } : {}),
+      ...(bcc ? { bcc } : {}),
+      ...(replyTo ? { replyTo } : {}),
     }
 
     this.lastEmail = payload
@@ -211,7 +261,9 @@ export class CloudflareMailer {
       return await this.binding.send(payload)
     }
 
-    this.logger.log(`[CloudflareMailer] (No binding) to: ${JSON.stringify(to)}, from: ${from}, subject: "${subject}"`)
+    this.logger.log(
+      `[CloudflareMailer] (No binding) to: ${JSON.stringify(to)}, from: ${JSON.stringify(from)}, subject: "${subject}"`,
+    )
     return { simulated: true }
   }
 }

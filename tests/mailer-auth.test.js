@@ -1,5 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CloudflareMailer, ConsoleMailer, formatAppFrom, renderEmailTemplate } from '../functions/services/mailer.js'
+import {
+  CloudflareMailer,
+  ConsoleMailer,
+  formatAppFrom,
+  normalizeEmailAddress,
+  renderEmailTemplate,
+} from '../functions/services/mailer.js'
 import { initRequest } from '../functions/init.js'
 import { onRequest as authOnRequest } from '../functions/auth/[[catchall]].js'
 import { baseUrl } from './helper.js'
@@ -21,14 +27,34 @@ function createMemoryKV() {
 }
 
 describe('CloudflareMailer, ConsoleMailer & formatAppFrom', () => {
-  it('formats sender addresses without hardcoding a default and strips header-injection characters', () => {
-    expect(formatAppFrom()).toBe('')
-    expect(formatAppFrom('   ')).toBe('')
-    expect(formatAppFrom('noreply@example.com')).toBe('Flaregun <noreply@example.com>')
-    expect(formatAppFrom('Custom <hello@example.com>')).toBe('Custom <hello@example.com>')
-    expect(formatAppFrom('noreply@example.com\r\nBcc: attacker@evil.com')).toBe(
-      'Flaregun <noreply@example.comBcc: attacker@evil.com>',
-    )
+  it('formats sender addresses as Cloudflare EmailAddress objects without hardcoding a default and strips header-injection characters', () => {
+    expect(formatAppFrom()).toBeNull()
+    expect(formatAppFrom('   ')).toBeNull()
+    expect(formatAppFrom('Name <>')).toBeNull()
+    expect(formatAppFrom('Flaregun <noreply@example.com')).toBeNull()
+    expect(formatAppFrom(`<${' '.repeat(5000)}a`)).toBeNull()
+    expect(formatAppFrom('Alice <alice@example.com>, Bob <bob@example.com>')).toBeNull()
+    expect(formatAppFrom({ email: 'Flaregun <noreply@example.com>' })).toBeNull()
+    expect(formatAppFrom('noreply@example.com')).toEqual({ email: 'noreply@example.com', name: 'Flaregun' })
+    expect(formatAppFrom('Custom <hello@example.com>')).toEqual({ email: 'hello@example.com', name: 'Custom' })
+    expect(formatAppFrom('"Quoted App" <hello@example.com>')).toEqual({
+      email: 'hello@example.com',
+      name: 'Quoted App',
+    })
+    expect(formatAppFrom('<hello@example.com>')).toEqual({ email: 'hello@example.com', name: 'Flaregun' })
+    expect(formatAppFrom('noreply@example.com', '')).toBe('noreply@example.com')
+    expect(formatAppFrom({ email: 'hello@example.com' })).toEqual({ email: 'hello@example.com', name: 'Flaregun' })
+    expect(formatAppFrom({ email: 'hello@example.com', name: 'Custom' })).toEqual({
+      email: 'hello@example.com',
+      name: 'Custom',
+    })
+    expect(formatAppFrom('noreply@example.com\r\nBcc: attacker@evil.com')).toEqual({
+      email: 'noreply@example.comBcc: attacker@evil.com',
+      name: 'Flaregun',
+    })
+    expect(normalizeEmailAddress('alice@example.com')).toBe('alice@example.com')
+    expect(normalizeEmailAddress('Alice <alice@example.com>')).toEqual({ email: 'alice@example.com', name: 'Alice' })
+    expect(normalizeEmailAddress({ email: 'alice@example.com', name: '' })).toBe('alice@example.com')
   })
 
   it('throws when CloudflareMailer.send is called without a sender address', async () => {
@@ -60,11 +86,38 @@ describe('CloudflareMailer, ConsoleMailer & formatAppFrom', () => {
 
     const sentPayload = sendMock.mock.calls[0][0]
     expect(sentPayload.to).toBe('builder@example.com')
-    expect(sentPayload.from).toBe('Flaregun <noreply@example.com>')
+    expect(sentPayload.from).toEqual({ email: 'noreply@example.com', name: 'Flaregun' })
     expect(sentPayload.subject).toBe('Sign in to Flaregun')
     expect(sentPayload.html).toContain('<!DOCTYPE html>')
     expect(sentPayload.html).toContain(verifyUrl)
     expect(sentPayload.text).toContain(verifyUrl)
+  })
+
+  it('normalizes named recipients, cc, bcc, and replyTo into Cloudflare EmailMessageBuilder format', async () => {
+    const sendMock = vi.fn().mockResolvedValue({ messageId: 'ok' })
+    const mailer = new CloudflareMailer(
+      { send: sendMock },
+      { from: 'Flaregun <noreply@example.com>', logger: { log: () => {} } },
+    )
+
+    await mailer.send({
+      to: ['Alice <alice@example.com>', 'bob@example.com', { email: 'carol@example.com', name: '' }],
+      cc: 'Team <team@example.com>',
+      bcc: [],
+      replyTo: 'Support <support@example.com>',
+      subject: 'Hello',
+      text: 'Hi there',
+    })
+
+    expect(sendMock).toHaveBeenCalledTimes(1)
+    expect(sendMock.mock.calls[0][0]).toEqual({
+      from: { email: 'noreply@example.com', name: 'Flaregun' },
+      to: [{ email: 'alice@example.com', name: 'Alice' }, 'bob@example.com', 'carol@example.com'],
+      cc: { email: 'team@example.com', name: 'Team' },
+      replyTo: { email: 'support@example.com', name: 'Support' },
+      subject: 'Hello',
+      text: 'Hi there',
+    })
   })
 
   it('escapes HTML in renderEmailTemplate and resolves env.EMAIL object', async () => {
@@ -144,7 +197,7 @@ describe('Production & Preview Email Auth Security', () => {
       expect(sendMock).toHaveBeenCalledTimes(1)
       const emailArg = sendMock.mock.calls[0][0]
       expect(emailArg.to).toBe('alice@example.com')
-      expect(emailArg.from).toBe('Flaregun <noreply@example.com>')
+      expect(emailArg.from).toEqual({ email: 'noreply@example.com', name: 'Flaregun' })
       expect(emailArg.html).toContain(`${origin}/auth/email/verify?token=`)
     },
   )
