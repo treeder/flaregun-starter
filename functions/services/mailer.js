@@ -27,7 +27,7 @@ export function normalizeEmailAddress(value, defaultName = '') {
     const email = String(value.email || '')
       .replace(/[\r\n]+/g, '')
       .trim()
-    if (!email) return null
+    if (!email || email.includes('<') || email.includes('>')) return null
     const name = cleanName(value.name) || fallbackName
     return name ? { email, name } : email
   }
@@ -37,13 +37,14 @@ export function normalizeEmailAddress(value, defaultName = '') {
     .trim()
   if (!cleaned) return null
 
-  const angleMatch = cleaned.match(/^(.*?)<\s*([^<>]*)\s*>$/)
+  const angleMatch = cleaned.match(/^([^<>]*)<\s*([^<>]*)\s*>$/)
   if (angleMatch) {
     const email = angleMatch[2].trim()
     if (!email) return null
     const name = cleanName(angleMatch[1]) || fallbackName
     return name ? { email, name } : email
   }
+  if (cleaned.includes('<') || cleaned.includes('>')) return null
 
   return fallbackName ? { email: cleaned, name: fallbackName } : cleaned
 }
