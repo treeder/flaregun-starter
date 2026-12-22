@@ -1,4 +1,5 @@
 import { nanoid } from 'nanoid'
+import { getOAuthTokenScopes } from './oauth.js'
 
 export const DEFAULT_API_KEY_SCOPES = ['mcp', 'read', 'write']
 
@@ -122,9 +123,15 @@ export function getApiKeyScopes(record) {
   return Array.isArray(scopes) ? scopes : DEFAULT_API_KEY_SCOPES
 }
 
+export function getAuthScopes(c) {
+  if (c.data.apiKey) return getApiKeyScopes(c.data.apiKey)
+  if (c.data.oauthToken) return getOAuthTokenScopes(c.data.oauthToken)
+  return DEFAULT_API_KEY_SCOPES
+}
+
 export function hasApiKeyScope(c, scope) {
-  if (!c.data.apiKey) return true
-  const scopes = getApiKeyScopes(c.data.apiKey)
+  if (!c.data.apiKey && !c.data.oauthToken) return true
+  const scopes = c.data.apiKey ? getApiKeyScopes(c.data.apiKey) : getOAuthTokenScopes(c.data.oauthToken)
   if (scopes.includes('*') || scopes.includes(scope)) return true
   if (scope === 'read') {
     return scopes.includes('write')

@@ -1,4 +1,4 @@
-import { getApiKeyScopes, hasApiKeyScope } from '../data/apiKeys.js'
+import { getAuthScopes, hasApiKeyScope } from '../data/apiKeys.js'
 import { createOrder, getUserOrder, getUserOrders } from '../data/orders.js'
 import { Product, getProduct, getProducts, resolveProductStatus } from '../data/products.js'
 import { getProductReviews, upsertProductReview } from '../data/reviews.js'
@@ -6,7 +6,7 @@ import { User } from '../data/users.js'
 
 function assertWriteAccess(c) {
   if (!hasApiKeyScope(c, 'write')) {
-    throw new Error('Forbidden: API key lacks required "write" scope')
+    throw new Error('Forbidden: token lacks required "write" scope')
   }
 }
 
@@ -41,8 +41,9 @@ export const TOOLS = [
           image: user.image || null,
           createdAt: user.createdAt || null,
         },
-        authMethod: c.data.isAgent ? 'apiKey' : 'session',
-        scopes: getApiKeyScopes(c.data.apiKey),
+        authMethod: c.data.oauthToken ? 'oauth' : c.data.isAgent ? 'apiKey' : 'session',
+        scopes: getAuthScopes(c),
+        ...(c.data.oauthToken ? { clientId: c.data.oauthToken.clientId } : {}),
       })
     },
   },

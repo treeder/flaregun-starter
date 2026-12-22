@@ -32,7 +32,7 @@ Every HTTP request, scheduled cron event, and queue batch runs through `flaregun
 - `c.data.mailer`: Pre-initialized mailer (`CloudflareMailer` when `c.env.EMAIL_FROM` is set, otherwise `ConsoleMailer`).
 - `c.data.rend`: Pre-initialized `Rend` HTML renderer configured with the app layout and reactive `{ user, path }` data (for HTTP requests).
 - `c.data.user`: The authenticated `User` object when the request has a valid session or API key, or `undefined` when unauthenticated.
-- `c.data.apiKey` / `c.data.isAgent`: Present (`ApiKey` record and `true`) when the request was authenticated via an API key (`Authorization: Bearer fg_key_...`, `x-api-key`, or `?token=` on `/mcp`); `undefined` otherwise.
+- `c.data.apiKey` / `c.data.oauthToken` / `c.data.isAgent`: Present when the request was authenticated via an API key (`Authorization: Bearer fg_key_...`, `x-api-key`, or `?token=` on `/mcp`) or an OAuth 2.1 access token (`Authorization: Bearer fg_oat_...` on `/mcp`); `undefined` otherwise.
 
 ### Critical Rule — Use `c.data` & No Defensive Existence Checks
 
@@ -285,7 +285,7 @@ The starter app uses standard Material 3 ESM web components via [appoxy/material
 
 ---
 
-## Built-In MCP Endpoint (`/mcp`)
+## Built-In MCP Endpoint (`/mcp`) & OAuth 2.1
 
-- Every app started from `flaregun-starter` exposes a Model Context Protocol (MCP) server at [`functions/mcp/index.js`](../functions/mcp/index.js) backed by [`functions/services/mcpServer.js`](../functions/services/mcpServer.js) and API keys in [`functions/data/apiKeys.js`](../functions/data/apiKeys.js).
-- When adding new domain models or features, register corresponding MCP tools, resources, or prompts in [`functions/services/mcpTools.js`](../functions/services/mcpTools.js) and enforce write scopes (`hasApiKeyScope(c, 'write')`) and per-user ownership checks on mutating tools.
+- Every app started from `flaregun-starter` exposes a Model Context Protocol (MCP) server at [`functions/mcp/index.js`](../functions/mcp/index.js) backed by [`functions/services/mcpServer.js`](../functions/services/mcpServer.js), OAuth 2.1 (`/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/oauth/*`) in [`functions/services/oauthServer.js`](../functions/services/oauthServer.js) and [`functions/data/oauth.js`](../functions/data/oauth.js), and API keys in [`functions/data/apiKeys.js`](../functions/data/apiKeys.js).
+- When adding new domain models or features, register corresponding MCP tools, resources, or prompts in [`functions/services/mcpTools.js`](../functions/services/mcpTools.js) and enforce write scopes (`hasApiKeyScope(c, 'write')`, which enforces scopes for both OAuth tokens and API keys) and per-user ownership checks on mutating tools.
