@@ -41,6 +41,8 @@ export class Product {
     userId: { type: String, index: true },
     price: { type: Number },
     data: { type: Object }, // flexible JSON column
+    createdAt: { type: Date },
+    updatedAt: { type: Date },
   }
 }
 

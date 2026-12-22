@@ -1,6 +1,8 @@
 import { test, expect } from 'vitest'
+import { D1 } from 'flaregun/d1.js'
 import { baseUrl } from './helper.js'
-import { SAMPLE_PRODUCTS, seedProducts } from '../functions/data/products.js'
+import { Product, SAMPLE_PRODUCTS, seedProducts } from '../functions/data/products.js'
+import { User } from '../functions/data/users.js'
 
 test('landing page renders redesigned hero, interactive showcase, bento grid, and launchpad CTA', async () => {
   const res = await fetch(`${baseUrl}/`)
@@ -34,12 +36,39 @@ test('landing-showcase component uses Material 3 tabs, real code examples, and l
   expect(code).toContain('functions/v1/products/[id]/index.js')
   expect(code).toContain('functions/data/products.js')
   expect(code).toContain('Models &amp; Joins')
+  expect(code).toContain('createdAt: { type: Date }')
+  expect(code).toContain('updatedAt: { type: Date }')
   expect(code).toContain('c.data.d1.all(Product,')
   expect(code).toContain("join: [{ type: 'LEFT', table: User, as: 'seller' }]")
   expect(code).not.toContain('MCP Agent')
   expect(code).not.toContain('POST /mcp')
   expect(code).toContain('role="region"')
   expect(code).toContain('tabindex="0"')
+
+  // Verify the showcased D1 query compiles valid SQL with JSON path filters and auto-inferred LEFT JOIN
+  let capturedSql = ''
+  let capturedBinds = []
+  const d1 = new D1({
+    prepare(sql) {
+      capturedSql = sql
+      return {
+        bind(...args) {
+          capturedBinds = args
+          return { all: async () => ({ results: [] }) }
+        },
+      }
+    },
+  })
+  await d1.all(Product, {
+    where: { 'data.category': 'electronics', 'data.inStock': true },
+    join: [{ type: 'LEFT', table: User, as: 'seller' }],
+    order: ['createdAt', 'desc'],
+  })
+  expect(capturedSql).toContain('LEFT JOIN users ON products.userId = users.id')
+  expect(capturedSql).toContain("json_extract(products.data, '$.category') = ?")
+  expect(capturedSql).toContain("json_extract(products.data, '$.inStock') = ?")
+  expect(capturedSql).toMatch(/ORDER BY products\.createdAt desc/i)
+  expect(capturedBinds).toEqual(['electronics', 1])
 })
 
 test('landing page styles are served in /css/styles.css and excluded from shadow-DOM /css/styles.js', async () => {
