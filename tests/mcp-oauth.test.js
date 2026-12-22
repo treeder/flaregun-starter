@@ -1,7 +1,12 @@
 import { test, expect } from 'vitest'
 import { baseUrl } from './helper.js'
 import { sha256Base64Url, verifyPkceS256 } from '../functions/data/oauth.js'
-import { fetchCimdClient, isCimdClientId, isPrivateOrLoopbackHost } from '../functions/services/oauthServer.js'
+import {
+  fetchCimdClient,
+  isCimdClientId,
+  isPrivateOrLoopbackHost,
+  isValidRedirectUri,
+} from '../functions/services/oauthServer.js'
 
 async function signInTestUser(prefix = 'oauth-user') {
   const email = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.com`
@@ -486,10 +491,60 @@ test('Confidential OAuth client (client_secret_basic) and Settings token revocat
   expect(noSecretRes.status).toBe(401)
   expect((await noSecretRes.json()).error).toBe('invalid_client')
 
+  // client_secret_post is rejected for a client registered with client_secret_basic
+  const wrongAuthMethodRes = await fetch(`${baseUrl}/oauth/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: 'https://client.example.com/callback',
+      client_id: client.client_id,
+      client_secret: client.client_secret,
+      code_verifier: pkce.verifier,
+    }),
+  })
+  expect(wrongAuthMethodRes.status).toBe(401)
+  expect((await wrongAuthMethodRes.json()).error).toBe('invalid_client')
+
+  // Malformed colon-less Basic header is rejected with 401
+  const badBasicRes = await fetch(`${baseUrl}/oauth/token`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Authorization: `Basic ${Buffer.from('no-colon-payload').toString('base64')}`,
+    },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: 'https://client.example.com/callback',
+      code_verifier: pkce.verifier,
+    }),
+  })
+  expect(badBasicRes.status).toBe(401)
+
   // Valid Basic auth succeeds (code was not consumed because client auth failed first)
   const basicAuth = Buffer.from(
     `${encodeURIComponent(client.client_id)}:${encodeURIComponent(client.client_secret)}`,
   ).toString('base64')
+
+  // Dual auth (Basic + body client_secret) is rejected with 401
+  const dualAuthRes = await fetch(`${baseUrl}/oauth/token`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Authorization: `Basic ${basicAuth}`,
+    },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: 'https://client.example.com/callback',
+      client_secret: client.client_secret,
+      code_verifier: pkce.verifier,
+    }),
+  })
+  expect(dualAuthRes.status).toBe(401)
+
   const tokenRes = await fetch(`${baseUrl}/oauth/token`, {
     method: 'POST',
     headers: {
@@ -505,6 +560,27 @@ test('Confidential OAuth client (client_secret_basic) and Settings token revocat
   })
   expect(tokenRes.status).toBe(200)
   const tokenData = await tokenRes.json()
+
+  // Unauthenticated /oauth/revoke omitting client_id cannot revoke a confidential client's token
+  const unauthRevokeRes = await fetch(`${baseUrl}/oauth/revoke`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ token: tokenData.access_token }),
+  })
+  expect(unauthRevokeRes.status).toBe(401)
+  expect((await unauthRevokeRes.json()).error).toBe('invalid_client')
+
+  // Token is still valid after rejected unauthenticated revocation
+  const stillValidRes = await fetch(`${baseUrl}/mcp`, {
+    headers: { Authorization: `Bearer ${tokenData.access_token}` },
+  })
+  expect(stillValidRes.status).toBe(200)
+
+  // Empty Authorization: Bearer + ?token= bypass is rejected
+  const emptyBearerBypass = await fetch(`${baseUrl}/mcp?token=${encodeURIComponent(tokenData.access_token)}`, {
+    headers: { Authorization: 'Bearer ' },
+  })
+  expect(emptyBearerBypass.status).toBe(401)
 
   // Revoke from Settings API (/v1/oauth/tokens/:id)
   const listRes = await fetch(`${baseUrl}/v1/oauth/tokens`, { headers: { Cookie: user.cookie } })
@@ -523,19 +599,165 @@ test('Confidential OAuth client (client_secret_basic) and Settings token revocat
   expect(afterDelMcp.status).toBe(401)
 })
 
+test('MCP read scope enforcement and client grant_types/scopes restrictions', async () => {
+  const user = await signInTestUser('oauth-scopes')
+
+  // Register client limited to authorization_code only (no refresh_token) and scopes "mcp read"
+  const regRes = await fetch(`${baseUrl}/oauth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      client_name: 'Restricted Read Client',
+      redirect_uris: ['http://127.0.0.1/restricted-cb'],
+      grant_types: ['authorization_code'],
+      scope: 'mcp read',
+    }),
+  })
+  expect(regRes.status).toBe(201)
+  const client = await regRes.json()
+
+  const pkce = await createPkcePair()
+
+  // Requesting write scope outside registered client scopes fails with invalid_scope
+  const overScopeRes = await fetch(
+    `${baseUrl}/oauth/authorize?${new URLSearchParams({
+      response_type: 'code',
+      client_id: client.client_id,
+      redirect_uri: 'http://127.0.0.1/restricted-cb',
+      code_challenge: pkce.challenge,
+      code_challenge_method: 'S256',
+      scope: 'mcp read write',
+    })}`,
+    { headers: { Cookie: user.cookie }, redirect: 'manual' },
+  )
+  expect(overScopeRes.status).toBe(302)
+  expect(new URL(overScopeRes.headers.get('location')).searchParams.get('error')).toBe('invalid_scope')
+
+  // Authorize with default client scopes, then user unchecks "read" on consent screen (granting only "mcp")
+  const consentRes = await fetch(
+    `${baseUrl}/oauth/authorize?${new URLSearchParams({
+      response_type: 'code',
+      client_id: client.client_id,
+      redirect_uri: 'http://127.0.0.1/restricted-cb',
+      code_challenge: pkce.challenge,
+      code_challenge_method: 'S256',
+    })}`,
+    { headers: { Cookie: user.cookie } },
+  )
+  expect(consentRes.status).toBe(200)
+  const consentToken = extractConsentToken(await consentRes.text())
+
+  const approveParams = new URLSearchParams({
+    consent_token: consentToken,
+    decision: 'approve',
+    scopes_submitted: '1',
+    scope: 'mcp',
+  })
+  const approveRes = await fetch(`${baseUrl}/oauth/authorize`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: user.cookie },
+    body: approveParams,
+    redirect: 'manual',
+  })
+  const code = new URL(approveRes.headers.get('location')).searchParams.get('code')
+
+  const tokenRes = await fetch(`${baseUrl}/oauth/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: 'http://127.0.0.1/restricted-cb',
+      client_id: client.client_id,
+      code_verifier: pkce.verifier,
+    }),
+  })
+  expect(tokenRes.status).toBe(200)
+  const tokenData = await tokenRes.json()
+  expect(tokenData.scope).toBe('mcp')
+  // Client was registered without refresh_token grant, so no refresh_token is issued
+  expect(tokenData.refresh_token).toBeUndefined()
+
+  // Attempting refresh_token grant fails with unauthorized_client
+  const refreshBlocked = await fetch(`${baseUrl}/oauth/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: 'fg_ort_fake',
+      client_id: client.client_id,
+    }),
+  })
+  expect(refreshBlocked.status).toBe(400)
+  expect((await refreshBlocked.json()).error).toBe('unauthorized_client')
+
+  // mcp-only token (no read scope) is blocked on read tools, resources/read, and prompts/get
+  const whoamiBlocked = await fetch(`${baseUrl}/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenData.access_token}` },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 'ro-1',
+      method: 'tools/call',
+      params: { name: 'whoami', arguments: {} },
+    }),
+  })
+  const whoamiBody = await whoamiBlocked.json()
+  expect(whoamiBody.result.isError).toBe(true)
+  expect(whoamiBody.result.content[0].text).toContain('read')
+
+  const resourceBlocked = await fetch(`${baseUrl}/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenData.access_token}` },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 'ro-2',
+      method: 'resources/read',
+      params: { uri: 'flaregun://user/me' },
+    }),
+  })
+  expect(resourceBlocked.status).toBe(403)
+  expect(resourceBlocked.headers.get('www-authenticate')).toContain('insufficient_scope')
+  expect(resourceBlocked.headers.get('www-authenticate')).toContain('scope="read"')
+  expect((await resourceBlocked.json()).error.code).toBe(-32003)
+
+  const promptBlocked = await fetch(`${baseUrl}/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenData.access_token}` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 'ro-3', method: 'prompts/get', params: { name: 'summarizeCatalog' } }),
+  })
+  expect(promptBlocked.status).toBe(403)
+  expect((await promptBlocked.json()).error.code).toBe(-32003)
+})
+
 test('CIMD validation, SSRF mitigation, caching, and PKCE helper checks', async () => {
-  // SSRF / private host protections
+  // SSRF / private host protections (including trailing dots and extended IPv6 ranges)
   expect(isPrivateOrLoopbackHost('localhost')).toBe(true)
+  expect(isPrivateOrLoopbackHost('localhost.')).toBe(true)
   expect(isPrivateOrLoopbackHost('127.0.0.1')).toBe(true)
   expect(isPrivateOrLoopbackHost('169.254.169.254')).toBe(true)
   expect(isPrivateOrLoopbackHost('10.0.0.5')).toBe(true)
   expect(isPrivateOrLoopbackHost('192.168.1.10')).toBe(true)
   expect(isPrivateOrLoopbackHost('[::1]')).toBe(true)
+  expect(isPrivateOrLoopbackHost('[::7f00:1]')).toBe(true)
+  expect(isPrivateOrLoopbackHost('[64:ff9b::1]')).toBe(true)
+  expect(isPrivateOrLoopbackHost('[ff02::1]')).toBe(true)
+  expect(isPrivateOrLoopbackHost('[fec0::1]')).toBe(true)
   expect(isPrivateOrLoopbackHost('service.internal')).toBe(true)
+  expect(isPrivateOrLoopbackHost('metadata.google.internal.')).toBe(true)
   expect(isPrivateOrLoopbackHost('claude.ai')).toBe(false)
 
-  // CIMD URL format validation
+  // Redirect URI validation edge cases
+  expect(isValidRedirectUri(' https://client.example.com/cb')).toBe(false)
+  expect(isValidRedirectUri('https://client.example.com/cb#')).toBe(false)
+  expect(isValidRedirectUri('https://user:pass@client.example.com/cb')).toBe(false)
+  expect(isValidRedirectUri('http://evil@127.0.0.1:1234/cb')).toBe(false)
+  expect(isValidRedirectUri('https://client.example.com/cb')).toBe(true)
+
+  // CIMD URL format validation (including uppercase hostnames)
   expect(isCimdClientId('https://client.example.com/.well-known/oauth-client.json')).toBe(true)
+  expect(isCimdClientId('https://Client.Example.com/.well-known/oauth-client.json')).toBe(true)
+  expect(isCimdClientId('https://Client.Example.com/a/../b.json')).toBe(false)
   expect(isCimdClientId('http://client.example.com/oauth.json')).toBe(false)
   expect(isCimdClientId('https://client.example.com/')).toBe(false)
   expect(isCimdClientId('https://127.0.0.1/oauth.json')).toBe(false)
@@ -576,6 +798,22 @@ test('CIMD validation, SSRF mitigation, caching, and PKCE helper checks', async 
       }),
   })
   expect(mismatchRes).toBeNull()
+
+  // Rejects oversized streaming body without Content-Length
+  let canceled = false
+  const oversizedStream = new ReadableStream({
+    pull(controller) {
+      controller.enqueue(new Uint8Array(20_000).fill(97))
+    },
+    cancel() {
+      canceled = true
+    },
+  })
+  const oversizedRes = await fetchCimdClient(mockC, cimdUrl, {
+    fetchFn: async () => new Response(oversizedStream, { status: 200 }),
+  })
+  expect(oversizedRes).toBeNull()
+  expect(canceled).toBe(true)
 
   // Accepts valid CIMD document and caches in KV
   let fetchCount = 0

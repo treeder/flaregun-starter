@@ -197,12 +197,17 @@ export async function resolveOAuthToken(c, rawToken) {
 
   const lastUsed = record.lastUsedAt ? new Date(record.lastUsedAt).getTime() : 0
   if (Date.now() - lastUsed > 60_000) {
-    const now = new Date()
+    const nowIso = new Date().toISOString()
     c.waitUntil(
       (async () => {
         try {
-          await c.data.d1.update(OAuthToken, record.id, { lastUsedAt: now })
-          await cacheOAuthToken(c, { ...record, lastUsedAt: now.toISOString() })
+          const res = await c.data.d1
+            .prepare('UPDATE oauthTokens SET lastUsedAt = ?, updatedAt = ? WHERE id = ? AND accessTokenHash = ?')
+            .bind(nowIso, nowIso, record.id, record.accessTokenHash)
+            .run()
+          if (res?.meta?.changes > 0) {
+            await cacheOAuthToken(c, { ...record, lastUsedAt: nowIso })
+          }
         } catch (err) {
           c.data.logger.log('Failed to touch oauthToken lastUsedAt', err)
         }

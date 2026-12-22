@@ -338,7 +338,7 @@ export async function handleMcpPost(c) {
         id: rpc.id ?? null,
         error: response.error,
       },
-      { status: response.status || 400, headers: baseHeaders },
+      { status: response.status || 400, headers: { ...baseHeaders, ...(response.headers || {}) } },
     )
   }
 
@@ -486,7 +486,22 @@ async function handleRpcItem(c, rpc) {
         error: { code: -32602, message: 'Invalid params: resource "uri" is required' },
       }
     }
-    const content = await readResource(c, uri)
+    let content
+    try {
+      content = await readResource(c, uri)
+    } catch (err) {
+      if (err?.status === 403 && err?.requiredScope) {
+        const resourceMetadataUrl = getProtectedResourceMetadataUrl(getOAuthOrigin(c))
+        return {
+          status: 403,
+          error: { code: -32003, message: err.message },
+          headers: {
+            'WWW-Authenticate': `Bearer error="insufficient_scope", scope="${err.requiredScope}", resource_metadata="${resourceMetadataUrl}"`,
+          },
+        }
+      }
+      throw err
+    }
     if (!content) {
       return {
         status: 404,
@@ -519,7 +534,22 @@ async function handleRpcItem(c, rpc) {
       }
     }
     const promptArgs = params?.arguments && typeof params.arguments === 'object' ? params.arguments : {}
-    const prompt = await getPrompt(c, promptName, promptArgs)
+    let prompt
+    try {
+      prompt = await getPrompt(c, promptName, promptArgs)
+    } catch (err) {
+      if (err?.status === 403 && err?.requiredScope) {
+        const resourceMetadataUrl = getProtectedResourceMetadataUrl(getOAuthOrigin(c))
+        return {
+          status: 403,
+          error: { code: -32003, message: err.message },
+          headers: {
+            'WWW-Authenticate': `Bearer error="insufficient_scope", scope="${err.requiredScope}", resource_metadata="${resourceMetadataUrl}"`,
+          },
+        }
+      }
+      throw err
+    }
     if (!prompt) {
       return {
         status: 400,

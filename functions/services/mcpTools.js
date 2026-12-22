@@ -4,9 +4,21 @@ import { Product, getProduct, getProducts, resolveProductStatus } from '../data/
 import { getProductReviews, upsertProductReview } from '../data/reviews.js'
 import { User } from '../data/users.js'
 
+function assertReadAccess(c) {
+  if (!hasApiKeyScope(c, 'read')) {
+    const err = new Error('Forbidden: token lacks required "read" scope')
+    err.status = 403
+    err.requiredScope = 'read'
+    throw err
+  }
+}
+
 function assertWriteAccess(c) {
   if (!hasApiKeyScope(c, 'write')) {
-    throw new Error('Forbidden: token lacks required "write" scope')
+    const err = new Error('Forbidden: token lacks required "write" scope')
+    err.status = 403
+    err.requiredScope = 'write'
+    throw err
   }
 }
 
@@ -32,6 +44,7 @@ export const TOOLS = [
       properties: {},
     },
     async handler(c) {
+      assertReadAccess(c)
       const user = (await c.data.d1.get(User, c.data.user.id)) || c.data.user
       return textResult({
         user: {
@@ -79,6 +92,7 @@ export const TOOLS = [
       },
     },
     async handler(c, args = {}) {
+      assertReadAccess(c)
       const scope = ['all', 'mine', 'sample'].includes(args.scope) ? args.scope : 'all'
       const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 100)
 
@@ -135,6 +149,7 @@ export const TOOLS = [
       required: ['id'],
     },
     async handler(c, args = {}) {
+      assertReadAccess(c)
       const id = String(args.id || '').trim()
       if (!id) throw new Error('Product id is required')
       const product = await getProduct(c, id)
@@ -372,6 +387,7 @@ export const TOOLS = [
       required: ['productId'],
     },
     async handler(c, args = {}) {
+      assertReadAccess(c)
       const productId = String(args.productId || '').trim()
       if (!productId) throw new Error('productId is required')
       const product = await getProduct(c, productId)
@@ -444,6 +460,7 @@ export const TOOLS = [
       },
     },
     async handler(c, args = {}) {
+      assertReadAccess(c)
       const orders = await getUserOrders(c, { limit: args.limit || 20 })
       return textResult({ count: orders.length, orders })
     },
@@ -463,6 +480,7 @@ export const TOOLS = [
       required: ['id'],
     },
     async handler(c, args = {}) {
+      assertReadAccess(c)
       const id = String(args.id || '').trim()
       if (!id) throw new Error('Order id is required')
       const order = await getUserOrder(c, id)
@@ -581,6 +599,7 @@ export async function executeTool(c, name, args = {}) {
 }
 
 export async function readResource(c, uri) {
+  assertReadAccess(c)
   if (uri === 'flaregun://user/me') {
     const user = (await c.data.d1.get(User, c.data.user.id)) || c.data.user
     return {
@@ -675,6 +694,7 @@ export async function readResource(c, uri) {
 
 export async function getPrompt(c, name, args = {}) {
   if (name !== 'summarizeCatalog') return null
+  assertReadAccess(c)
   const where = []
   if (args.category) {
     const rawCat = String(args.category).trim()

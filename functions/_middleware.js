@@ -8,14 +8,22 @@ import { getSession } from 'passkeys/src/sessions.js'
 import { extractApiKeyToken, hasApiKeyScope, resolveApiKey } from './data/apiKeys.js'
 import { isOAuthAccessToken, resolveOAuthToken } from './data/oauth.js'
 import { User, findOrCreateUserByEmail } from './data/users.js'
+import { getOAuthOrigin } from './services/oauthServer.js'
 
-function isAuthorizedForOAuthResource(reqPathname, resourceUri) {
+function isAuthorizedForOAuthResource(c, reqPathname, resourceUri) {
   const cleanReq = reqPathname.replace(/\/+$/, '') || '/'
   let boundPath = '/mcp'
   if (resourceUri) {
     try {
-      boundPath = new URL(resourceUri).pathname.replace(/\/+$/, '') || '/mcp'
-    } catch {}
+      const parsedResource = new URL(resourceUri)
+      const expectedOrigin = getOAuthOrigin(c)
+      if (expectedOrigin && parsedResource.origin.toLowerCase() !== expectedOrigin.toLowerCase()) {
+        return false
+      }
+      boundPath = parsedResource.pathname.replace(/\/+$/, '') || '/mcp'
+    } catch {
+      return false
+    }
   }
   return cleanReq === boundPath || cleanReq.startsWith(`${boundPath}/`)
 }
@@ -33,9 +41,9 @@ export async function wrap(c) {
       if (isOAuthAccessToken(token)) {
         // Per OAuth 2.1 / RFC 9728 bearer_methods_supported: ["header"], only accept OAuth tokens via Authorization: Bearer
         const authHeader = c.request.headers.get('Authorization') || ''
-        if (authHeader.toLowerCase().startsWith('bearer ')) {
+        if (authHeader.toLowerCase().startsWith('bearer ') && authHeader.slice(7).trim() === token) {
           const oauthToken = await resolveOAuthToken(c, token)
-          if (oauthToken && isAuthorizedForOAuthResource(reqPathname, oauthToken.data?.resource)) {
+          if (oauthToken && isAuthorizedForOAuthResource(c, reqPathname, oauthToken.data?.resource)) {
             const user = await c.data.d1.get(User, oauthToken.userId)
             if (user) {
               c.data.user = user

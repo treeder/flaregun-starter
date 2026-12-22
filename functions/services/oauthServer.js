@@ -89,7 +89,9 @@ export function isPrivateOrLoopbackHost(hostname) {
     .trim()
     .toLowerCase()
   if (!raw) return true
-  const h = raw.startsWith('[') && raw.endsWith(']') ? raw.slice(1, -1) : raw
+  const unbracketed = raw.startsWith('[') && raw.endsWith(']') ? raw.slice(1, -1) : raw
+  const h = unbracketed.replace(/\.+$/, '')
+  if (!h) return true
 
   if (
     h === 'localhost' ||
@@ -103,7 +105,7 @@ export function isPrivateOrLoopbackHost(hostname) {
     return true
   }
 
-  // IPv6 private, link-local, or IPv4-mapped ranges
+  // IPv6 private, link-local, site-local, multicast, NAT64, or IPv4-mapped/compatible ranges
   if (h.includes(':')) {
     if (
       h.startsWith('fc') ||
@@ -112,7 +114,15 @@ export function isPrivateOrLoopbackHost(hostname) {
       h.startsWith('fe9') ||
       h.startsWith('fea') ||
       h.startsWith('feb') ||
-      h.startsWith('::ffff:')
+      h.startsWith('fec') ||
+      h.startsWith('fed') ||
+      h.startsWith('fee') ||
+      h.startsWith('fef') ||
+      h.startsWith('ff') ||
+      h.startsWith('64:ff9b:') ||
+      h.startsWith('::ffff:') ||
+      /^::[0-9a-f]{1,4}:[0-9a-f]{1,4}$/.test(h) ||
+      /^::\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h)
     ) {
       return true
     }
@@ -149,11 +159,11 @@ export function isSafeHttpUrl(rawUrl) {
 }
 
 export function isValidRedirectUri(uri) {
-  if (typeof uri !== 'string' || !uri.trim() || uri.length > 2048) return false
-  if (/[\x00-\x1f\x7f]/.test(uri)) return false
+  if (typeof uri !== 'string' || !uri || uri !== uri.trim() || uri.length > 2048) return false
+  if (/[\x00-\x1f\x7f]/.test(uri) || uri.includes('#')) return false
   try {
     const parsed = new URL(uri)
-    if (parsed.hash) return false
+    if (parsed.hash || parsed.username || parsed.password) return false
     if (BLOCKED_REDIRECT_SCHEMES.has(parsed.protocol)) return false
     if (parsed.protocol === 'https:') {
       return Boolean(parsed.hostname)
@@ -175,7 +185,13 @@ export function matchesRedirectUri(requestedUri, registeredUris) {
   // RFC 8252 Section 7.3: loopback redirect URIs may use any ephemeral port
   try {
     const reqUrl = new URL(requestedUri)
-    if (reqUrl.protocol !== 'http:' || !isLoopbackHostname(reqUrl.hostname) || reqUrl.hash) {
+    if (
+      reqUrl.protocol !== 'http:' ||
+      !isLoopbackHostname(reqUrl.hostname) ||
+      reqUrl.hash ||
+      reqUrl.username ||
+      reqUrl.password
+    ) {
       return false
     }
     for (const candidate of registeredUris) {
@@ -240,7 +256,7 @@ export function isCimdClientId(clientId) {
     if (parsed.protocol !== 'https:') return false
     if (parsed.username || parsed.password || parsed.hash) return false
     if (!parsed.pathname || parsed.pathname === '/') return false
-    const rawPath = clientId.slice(clientId.indexOf(parsed.host) + parsed.host.length).split('?')[0]
+    const rawPath = clientId.replace(/^https:\/\/[^/?#]*/i, '').split(/[?#]/)[0]
     if (/(?:^|\/)\.\.?(?:\/|$)/.test(rawPath)) return false
     if (isPrivateOrLoopbackHost(parsed.hostname)) return false
     return true
@@ -296,7 +312,30 @@ export async function fetchCimdClient(c, clientId, { fetchFn = fetch } = {}) {
 
   let rawText
   try {
-    rawText = await res.text()
+    if (res.body?.getReader) {
+      const reader = res.body.getReader()
+      const chunks = []
+      let totalBytes = 0
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        totalBytes += value.byteLength
+        if (totalBytes > CIMD_MAX_BYTES) {
+          await reader.cancel()
+          return null
+        }
+        chunks.push(value)
+      }
+      const merged = new Uint8Array(totalBytes)
+      let offset = 0
+      for (const chunk of chunks) {
+        merged.set(chunk, offset)
+        offset += chunk.byteLength
+      }
+      rawText = new TextDecoder().decode(merged)
+    } else {
+      rawText = await res.text()
+    }
   } catch {
     return null
   }
@@ -334,6 +373,13 @@ export async function fetchCimdClient(c, clientId, { fetchFn = fetch } = {}) {
     return null
   }
 
+  let cimdScopes = null
+  if (doc.scope !== undefined && String(doc.scope).trim() !== '') {
+    const parsedScopes = parseAndValidateScopes(doc.scope)
+    if (parsedScopes.error) return null
+    cimdScopes = parsedScopes.scopes
+  }
+
   const clientUrl = new URL(clientId)
   const client = {
     id: clientId,
@@ -348,6 +394,7 @@ export async function fetchCimdClient(c, clientId, { fetchFn = fetch } = {}) {
       grantTypes: Array.isArray(doc.grant_types) ? doc.grant_types : ['authorization_code', 'refresh_token'],
       responseTypes: Array.isArray(doc.response_types) ? doc.response_types : ['code'],
       tokenEndpointAuthMethod: 'none',
+      ...(cimdScopes ? { scopes: cimdScopes } : {}),
       clientUri: isSafeHttpUrl(doc.client_uri) ? doc.client_uri : clientUrl.origin,
       logoUri: isSafeHttpUrl(doc.logo_uri) ? doc.logo_uri : null,
       cimdHost: clientUrl.hostname,
@@ -456,7 +503,12 @@ export async function validateAuthorizeRequest(c, searchParams, options = {}) {
     }
   }
 
-  const { scopes, error: scopeError } = parseAndValidateScopes(rawScope)
+  const clientAllowedScopes =
+    Array.isArray(client.data?.scopes) && client.data.scopes.length > 0 ? client.data.scopes : null
+  const scopeRequested = rawScope !== undefined && rawScope !== null && String(rawScope).trim() !== ''
+  const { scopes: parsedScopes, error: scopeError } = scopeRequested
+    ? parseAndValidateScopes(rawScope)
+    : { scopes: clientAllowedScopes ? [...clientAllowedScopes] : [...DEFAULT_OAUTH_SCOPES], error: null }
   if (scopeError) {
     return {
       redirectError: buildRedirectUrl(redirectUri, {
@@ -466,6 +518,16 @@ export async function validateAuthorizeRequest(c, searchParams, options = {}) {
       }),
     }
   }
+  if (clientAllowedScopes && parsedScopes.some((s) => !clientAllowedScopes.includes(s))) {
+    return {
+      redirectError: buildRedirectUrl(redirectUri, {
+        error: 'invalid_scope',
+        error_description: `Requested scope exceeds registered client scopes (${clientAllowedScopes.join(' ')})`,
+        state,
+      }),
+    }
+  }
+  const scopes = parsedScopes
 
   return {
     client,
@@ -527,19 +589,26 @@ function extractClientCredentials(request, body) {
 
   const authHeader = request.headers.get('Authorization') || ''
   if (authHeader.toLowerCase().startsWith('basic ')) {
+    if (clientSecret) {
+      return { error: 'Multiple client authentication methods are not allowed' }
+    }
     try {
       const decoded = atob(authHeader.slice(6).trim())
       const sep = decoded.indexOf(':')
-      if (sep !== -1) {
-        const basicId = decodeURIComponent(decoded.slice(0, sep))
-        const basicSecret = decodeURIComponent(decoded.slice(sep + 1))
-        if (clientId && clientId !== basicId) {
-          return { error: 'Conflicting client_id in Authorization header and body' }
-        }
-        clientId = basicId
-        clientSecret = basicSecret
-        authMethod = 'client_secret_basic'
+      if (sep === -1) {
+        return { error: 'Invalid Basic Authorization header' }
       }
+      const basicId = decodeURIComponent(decoded.slice(0, sep))
+      const basicSecret = decodeURIComponent(decoded.slice(sep + 1))
+      if (!basicId) {
+        return { error: 'Invalid Basic Authorization header' }
+      }
+      if (clientId && clientId !== basicId) {
+        return { error: 'Conflicting client_id in Authorization header and body' }
+      }
+      clientId = basicId
+      clientSecret = basicSecret
+      authMethod = 'client_secret_basic'
     } catch {
       return { error: 'Invalid Basic Authorization header' }
     }
@@ -550,8 +619,11 @@ function extractClientCredentials(request, body) {
   return { clientId, clientSecret, authMethod }
 }
 
-async function verifyClientAuthentication(client, clientSecret) {
+async function verifyClientAuthentication(client, clientSecret, providedAuthMethod = 'none') {
   const method = client?.data?.tokenEndpointAuthMethod || 'none'
+  if (providedAuthMethod !== method) {
+    return false
+  }
   if (method === 'none') {
     return true
   }
@@ -707,13 +779,20 @@ export async function handleTokenPost(c) {
     return oauthError('invalid_client', 'Unknown or invalid client_id', 401)
   }
 
-  if (!(await verifyClientAuthentication(client, clientSecret))) {
+  if (!(await verifyClientAuthentication(client, clientSecret, creds.authMethod))) {
     return oauthError('invalid_client', 'Client authentication failed', 401)
   }
 
   const origin = getOAuthOrigin(c)
+  const clientGrantTypes = Array.isArray(client.data?.grantTypes)
+    ? client.data.grantTypes
+    : ['authorization_code', 'refresh_token']
+  const allowRefreshGrant = clientGrantTypes.includes('refresh_token')
 
   if (grantType === 'authorization_code') {
+    if (!clientGrantTypes.includes('authorization_code')) {
+      return oauthError('unauthorized_client', 'Client is not authorized to use authorization_code grant', 400)
+    }
     const code = String(body.code || '').trim()
     const redirectUri = String(body.redirect_uri || '').trim()
     const codeVerifier = String(body.code_verifier || '').trim()
@@ -751,12 +830,12 @@ export async function handleTokenPost(c) {
     }
 
     const accessToken = generateAccessToken()
-    const refreshToken = generateRefreshToken()
+    const refreshToken = allowRefreshGrant ? generateRefreshToken() : null
     const accessTokenHash = await sha256Hex(accessToken)
-    const refreshTokenHash = await sha256Hex(refreshToken)
+    const refreshTokenHash = refreshToken ? await sha256Hex(refreshToken) : null
     const now = Date.now()
     const expiresAt = new Date(now + ACCESS_TOKEN_TTL_SECONDS * 1000)
-    const refreshExpiresAt = new Date(now + REFRESH_TOKEN_TTL_SECONDS * 1000)
+    const refreshExpiresAt = allowRefreshGrant ? new Date(now + REFRESH_TOKEN_TTL_SECONDS * 1000) : null
 
     const tokenRecord = {
       userId: authCodeRecord.userId,
@@ -783,7 +862,7 @@ export async function handleTokenPost(c) {
         access_token: accessToken,
         token_type: 'Bearer',
         expires_in: ACCESS_TOKEN_TTL_SECONDS,
-        refresh_token: refreshToken,
+        ...(refreshToken ? { refresh_token: refreshToken } : {}),
         scope: authCodeRecord.scopes.join(' '),
       },
       { status: 200, headers: NO_STORE_HEADERS },
@@ -791,6 +870,9 @@ export async function handleTokenPost(c) {
   }
 
   if (grantType === 'refresh_token') {
+    if (!allowRefreshGrant) {
+      return oauthError('unauthorized_client', 'Client is not authorized to use refresh_token grant', 400)
+    }
     const refreshToken = String(body.refresh_token || '').trim()
     if (!refreshToken) {
       return oauthError('invalid_request', 'refresh_token is required', 400)
@@ -824,29 +906,43 @@ export async function handleTokenPost(c) {
       nextScopes = requestedScopes
     }
 
-    // Rotate both access_token and refresh_token (OAuth 2.1 best practice)
+    // Rotate both access_token and refresh_token atomically (OAuth 2.1 best practice)
     const newAccessToken = generateAccessToken()
     const newRefreshToken = generateRefreshToken()
     const newAccessTokenHash = await sha256Hex(newAccessToken)
     const newRefreshTokenHash = await sha256Hex(newRefreshToken)
     const now = Date.now()
+    const nowIso = new Date(now).toISOString()
     const expiresAt = new Date(now + ACCESS_TOKEN_TTL_SECONDS * 1000)
     const refreshExpiresAt = new Date(now + REFRESH_TOKEN_TTL_SECONDS * 1000)
+    const nextData = JSON.stringify({
+      ...(existing.data || {}),
+      scopes: nextScopes,
+    })
+
+    const rotateRes = await c.data.d1
+      .prepare(
+        'UPDATE oauthTokens SET accessTokenHash = ?, refreshTokenHash = ?, expiresAt = ?, refreshExpiresAt = ?, data = ?, updatedAt = ? WHERE id = ? AND refreshTokenHash = ?',
+      )
+      .bind(
+        newAccessTokenHash,
+        newRefreshTokenHash,
+        expiresAt.toISOString(),
+        refreshExpiresAt.toISOString(),
+        nextData,
+        nowIso,
+        existing.id,
+        refreshTokenHash,
+      )
+      .run()
+
+    if (!rotateRes?.meta?.changes) {
+      return oauthError('invalid_grant', 'Refresh token is invalid or already rotated', 400)
+    }
 
     if (existing.accessTokenHash) {
       await c.data.kv.delete(`oauthToken:${existing.accessTokenHash}`)
     }
-
-    await c.data.d1.update(OAuthToken, existing.id, {
-      accessTokenHash: newAccessTokenHash,
-      refreshTokenHash: newRefreshTokenHash,
-      expiresAt,
-      refreshExpiresAt,
-      data: {
-        ...(existing.data || {}),
-        scopes: nextScopes,
-      },
-    })
 
     const updated = await c.data.d1.get(OAuthToken, existing.id)
     await cacheOAuthToken(c, updated)
@@ -885,7 +981,7 @@ export async function handleRevokePost(c) {
   let verifiedClientId = null
   if (creds.clientId) {
     const client = await resolveOAuthClient(c, creds.clientId)
-    if (!client || !(await verifyClientAuthentication(client, creds.clientSecret))) {
+    if (!client || !(await verifyClientAuthentication(client, creds.clientSecret, creds.authMethod))) {
       return oauthError('invalid_client', 'Client authentication failed', 401)
     }
     verifiedClientId = client.id
@@ -897,8 +993,20 @@ export async function handleRevokePost(c) {
     record = await c.data.d1.first(OAuthToken, { where: { refreshTokenHash: tokenHash } })
   }
 
-  if (record && (!verifiedClientId || record.clientId === verifiedClientId)) {
-    await revokeOAuthTokenRecord(c, record)
+  if (record) {
+    if (verifiedClientId) {
+      if (record.clientId === verifiedClientId) {
+        await revokeOAuthTokenRecord(c, record)
+      }
+    } else {
+      if (!record.data?.isCimd) {
+        const ownerClient = await resolveOAuthClient(c, record.clientId)
+        if ((ownerClient?.data?.tokenEndpointAuthMethod || 'none') !== 'none') {
+          return oauthError('invalid_client', 'Client authentication required', 401)
+        }
+      }
+      await revokeOAuthTokenRecord(c, record)
+    }
   }
 
   // Per RFC 7009 Section 2.2, always respond 200 OK
