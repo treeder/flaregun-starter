@@ -30,30 +30,31 @@ export async function onRequestPatch(c) {
     pills: ['D1 Models', 'JSON Merge Patch', 'Scoped KV', 'R2 Media'],
   },
   {
-    id: 'mcp-agent',
-    file: 'POST /mcp · JSON-RPC',
-    badge: 'MCP Ready',
-    raw: `// Connect Claude, Gemini, or Cursor with a scoped API key
-POST /mcp HTTP/1.1
-Authorization: Bearer fg_key_live_9x82k...
-Content-Type: application/json
+    id: 'models-joins',
+    file: 'functions/data/products.js',
+    badge: 'Typed D1',
+    raw: `import { User } from './users.js'
 
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "tools/call",
-  "params": {
-    "name": "listProducts",
-    "arguments": {
-      "category": "electronics",
-      "inStock": true
-    }
+export class Product {
+  static properties = {
+    id: { type: String, primaryKey: true },
+    userId: { type: String, index: true },
+    price: { type: Number },
+    data: { type: Object }, // flexible JSON column
   }
-}`,
-    footerLabel: 'Scoped read/write keys per user',
-    footerLinkText: 'Manage API Keys',
-    footerHref: '/settings',
-    pills: ['Streamable HTTP', 'Stateless Discovery', 'Scoped Keys', 'Tool Auth'],
+}
+
+// Query JSON paths + auto-join seller in one call
+export const listInStock = (c, category) =>
+  c.data.d1.all(Product, {
+    where: { 'data.category': category, 'data.inStock': true },
+    join: [{ type: 'LEFT', table: User, as: 'seller' }],
+    order: ['createdAt', 'desc'],
+  })`,
+    footerLabel: 'Typed models, JSON queries & auto-inferred joins',
+    footerLinkText: 'Explore Live Data',
+    footerHref: '/products',
+    pills: ['Typed Models', 'JSON Path Filter', 'Auto-Inferred Joins', 'D1 SQLite'],
   },
   {
     id: 'ui-auth',
@@ -80,7 +81,7 @@ export const onRequestGet = (c) =>
 ]
 
 const TOKEN_RE =
-  /(\/\/[^\n]*)|(`[\s\S]*?`|'[^'\n]*'|Bearer\s+[^\n]+)|("[^"\n]*"(?=\s*:)|\b[a-zA-Z_$][\w$-]*(?=\s*:)|\/mcp\b)|("[^"\n]*")|(\b(?:import|from|export|async|function|const|await|return|true|false|POST)\b)|(\b[a-zA-Z_$][\w$]*(?=\s*\())/g
+  /(\/\/[^\n]*)|(`[\s\S]*?`|'[^'\n]*')|("[^"\n]*"(?=\s*:)|\b[a-zA-Z_$][\w$-]*(?=\s*:))|("[^"\n]*")|(\b(?:import|from|export|async|function|const|class|static|await|return|true|false)\b)|(\b[a-zA-Z_$][\w$]*(?=\s*\())/g
 
 export function tokenizeCode(raw) {
   const tokens = []
@@ -506,8 +507,8 @@ export class LandingShowcase extends LitElement {
             Edge Data
           </md-tab>
           <md-tab type="secondary" ?active=${this.activeTab === 1}>
-            <md-icon slot="icon">smart_toy</md-icon>
-            MCP Agent
+            <md-icon slot="icon">join_left</md-icon>
+            Models &amp; Joins
           </md-tab>
           <md-tab type="secondary" ?active=${this.activeTab === 2}>
             <md-icon slot="icon">passkey</md-icon>

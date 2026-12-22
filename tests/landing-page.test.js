@@ -1,7 +1,6 @@
 import { test, expect } from 'vitest'
 import { baseUrl } from './helper.js'
 import { SAMPLE_PRODUCTS, seedProducts } from '../functions/data/products.js'
-import { TOOLS } from '../functions/services/mcpTools.js'
 
 test('landing page renders redesigned hero, interactive showcase, bento grid, and launchpad CTA', async () => {
   const res = await fetch(`${baseUrl}/`)
@@ -19,7 +18,7 @@ test('landing page renders redesigned hero, interactive showcase, bento grid, an
   expect(html).toContain('class="cta-launchpad"')
 })
 
-test('landing-showcase component uses Material 3 tabs, exact MCP schema, and lossless code tokenization', async () => {
+test('landing-showcase component uses Material 3 tabs, real code examples, and lossless code tokenization', async () => {
   const res = await fetch(`${baseUrl}/components/landing-showcase.js`)
   expect(res.status).toBe(200)
   const code = await res.text()
@@ -33,16 +32,14 @@ test('landing-showcase component uses Material 3 tabs, exact MCP schema, and los
   expect(code).toContain("import { snack } from 'material/snackbar/snackbar.js'")
   expect(code).toContain('disconnectedCallback()')
   expect(code).toContain('functions/v1/products/[id]/index.js')
-  expect(code).toContain('"listProducts"')
-  expect(code).toContain('"inStock": true')
+  expect(code).toContain('functions/data/products.js')
+  expect(code).toContain('Models &amp; Joins')
+  expect(code).toContain('c.data.d1.all(Product,')
+  expect(code).toContain("join: [{ type: 'LEFT', table: User, as: 'seller' }]")
+  expect(code).not.toContain('MCP Agent')
+  expect(code).not.toContain('POST /mcp')
   expect(code).toContain('role="region"')
   expect(code).toContain('tabindex="0"')
-
-  // Verify MCP tool referenced in the showcase matches the real MCP server tool schema
-  const listProductsTool = TOOLS.find((t) => t.name === 'listProducts')
-  expect(listProductsTool).toBeDefined()
-  expect(listProductsTool.inputSchema.properties).toHaveProperty('category')
-  expect(listProductsTool.inputSchema.properties).toHaveProperty('inStock')
 })
 
 test('landing page styles are served in /css/styles.css and excluded from shadow-DOM /css/styles.js', async () => {
