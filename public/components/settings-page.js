@@ -6,6 +6,7 @@ import 'material/card/card.js'
 import 'material/icon/icon.js'
 import 'material/divider/divider.js'
 import '/components/confirm-dialog.js'
+import '/components/oauth-apps-card.js'
 import '/components/api-keys-card.js'
 import { styles } from '/css/styles.js'
 import { api } from 'api'
@@ -526,7 +527,10 @@ export class SettingsPage extends LitElement {
           </div>
         </md-card>
 
-        <!-- Section 3: MCP & API Keys -->
+        <!-- Section 3: Connected OAuth MCP Clients -->
+        <oauth-apps-card></oauth-apps-card>
+
+        <!-- Section 4: MCP & API Keys -->
         <api-keys-card></api-keys-card>
       </div>
     `

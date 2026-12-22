@@ -6,23 +6,63 @@ import { cors } from 'flaregun/middleware/cors.js'
 
 import { getSession } from 'passkeys/src/sessions.js'
 import { extractApiKeyToken, hasApiKeyScope, resolveApiKey } from './data/apiKeys.js'
+import { isOAuthAccessToken, resolveOAuthToken } from './data/oauth.js'
 import { User, findOrCreateUserByEmail } from './data/users.js'
+import { getOAuthOrigin } from './services/oauthServer.js'
+
+function isAuthorizedForOAuthResource(c, reqPathname, resourceUri) {
+  const cleanReq = reqPathname.replace(/\/+$/, '') || '/'
+  let boundPath = '/mcp'
+  if (resourceUri) {
+    try {
+      const parsedResource = new URL(resourceUri)
+      const expectedOrigin = getOAuthOrigin(c)
+      if (expectedOrigin && parsedResource.origin.toLowerCase() !== expectedOrigin.toLowerCase()) {
+        return false
+      }
+      boundPath = parsedResource.pathname.replace(/\/+$/, '') || '/mcp'
+    } catch {
+      return false
+    }
+  }
+  return cleanReq === boundPath || cleanReq.startsWith(`${boundPath}/`)
+}
 
 export async function wrap(c) {
   await initRequest(c)
   try {
     await once(init, c)
 
-    // Check auth (API key first, otherwise session cookie) and set c.data.user if authenticated
+    const reqPathname = new URL(c.request.url).pathname
+
+    // Check auth (OAuth 2.1 Bearer token or API key first, otherwise session cookie)
     const token = extractApiKeyToken(c.request)
     if (token) {
-      const apiKey = await resolveApiKey(c, token)
-      if (apiKey) {
-        const user = await c.data.d1.get(User, apiKey.userId)
-        if (user) {
-          c.data.user = user
-          c.data.apiKey = apiKey
-          c.data.isAgent = true
+      if (isOAuthAccessToken(token)) {
+        // Per OAuth 2.1 / RFC 9728 bearer_methods_supported: ["header"], only accept OAuth tokens via Authorization: Bearer
+        const authHeader = c.request.headers.get('Authorization') || ''
+        if (authHeader.toLowerCase().startsWith('bearer ') && authHeader.slice(7).trim() === token) {
+          const oauthToken = await resolveOAuthToken(c, token)
+          if (oauthToken && isAuthorizedForOAuthResource(c, reqPathname, oauthToken.data?.resource)) {
+            const user = await c.data.d1.get(User, oauthToken.userId)
+            if (user) {
+              c.data.user = user
+              c.data.oauthToken = oauthToken
+              c.data.isAgent = true
+              c.data.authMethod = 'oauth'
+            }
+          }
+        }
+      } else {
+        const apiKey = await resolveApiKey(c, token)
+        if (apiKey) {
+          const user = await c.data.d1.get(User, apiKey.userId)
+          if (user) {
+            c.data.user = user
+            c.data.apiKey = apiKey
+            c.data.isAgent = true
+            c.data.authMethod = 'apiKey'
+          }
         }
       }
     } else {
@@ -64,10 +104,10 @@ export async function wrap(c) {
           } catch (e) {}
         }
         c.data.user = user
+        c.data.authMethod = 'session'
       }
     }
 
-    const reqPathname = new URL(c.request.url).pathname
     if (c.data.apiKey && reqPathname.startsWith('/v1/') && !reqPathname.startsWith('/v1/apiKeys')) {
       const isReadMethod = c.request.method === 'GET' || c.request.method === 'HEAD' || c.request.method === 'OPTIONS'
       const requiredScope = isReadMethod ? 'read' : 'write'

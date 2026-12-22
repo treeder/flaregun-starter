@@ -3,5 +3,5 @@
 import { createWorker } from 'flaregun'
 
 export default createWorker({
-  modules: import.meta.glob('../functions/**/*.js'),
+  modules: import.meta.glob(['../functions/**/*.js', '../functions/.well-known/**/*.js']),
 })

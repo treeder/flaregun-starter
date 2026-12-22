@@ -1,4 +1,5 @@
 import { hasApiKeyScope } from '../data/apiKeys.js'
+import { getOAuthOrigin, getProtectedResourceMetadataUrl } from './oauthServer.js'
 import {
   PROMPTS,
   RESOURCES,
@@ -134,6 +135,14 @@ export function validateMcpHeaders(request, rpc) {
   return null
 }
 
+function mcpHeaders(extra = {}) {
+  return {
+    'MCP-Protocol-Version': MCP_PROTOCOL_VERSION,
+    'Access-Control-Expose-Headers': 'WWW-Authenticate, MCP-Protocol-Version',
+    ...extra,
+  }
+}
+
 function checkMcpAccess(c, isJsonRpc = false) {
   const originError = validateOrigin(c.request)
   if (originError) {
@@ -146,18 +155,20 @@ function checkMcpAccess(c, isJsonRpc = false) {
         },
         {
           status: 403,
-          headers: { 'MCP-Protocol-Version': MCP_PROTOCOL_VERSION },
+          headers: mcpHeaders(),
         },
       )
     }
-    return Response.json({ error: { message: originError } }, { status: 403 })
+    return Response.json({ error: { message: originError } }, { status: 403, headers: mcpHeaders() })
   }
 
+  const origin = getOAuthOrigin(c)
+  const resourceMetadataUrl = getProtectedResourceMetadataUrl(origin)
+
   if (!c.data.user?.id) {
-    const authHeaders = {
-      'WWW-Authenticate': 'Bearer realm="Flaregun MCP"',
-      'MCP-Protocol-Version': MCP_PROTOCOL_VERSION,
-    }
+    const authHeaders = mcpHeaders({
+      'WWW-Authenticate': `Bearer realm="Flaregun MCP", resource_metadata="${resourceMetadataUrl}", scope="mcp read write"`,
+    })
     if (isJsonRpc) {
       return Response.json(
         {
@@ -165,7 +176,7 @@ function checkMcpAccess(c, isJsonRpc = false) {
           error: {
             code: -32001,
             message:
-              'Unauthorized. Provide a valid API key via "Authorization: Bearer <key>", "x-api-key: <key>", or "?token=<key>".',
+              'Unauthorized. Authenticate via OAuth 2.1 or provide an API key via "Authorization: Bearer <token>", "x-api-key: <key>", or "?token=<key>".',
           },
           id: null,
         },
@@ -176,7 +187,7 @@ function checkMcpAccess(c, isJsonRpc = false) {
       {
         error: {
           message:
-            'Authentication required. Provide an API key via "Authorization: Bearer <key>", "x-api-key: <key>", or "?token=<key>".',
+            'Authentication required. Authenticate via OAuth 2.1 or provide an API key via "Authorization: Bearer <token>", "x-api-key: <key>", or "?token=<key>".',
         },
       },
       { status: 401, headers: authHeaders },
@@ -184,17 +195,23 @@ function checkMcpAccess(c, isJsonRpc = false) {
   }
 
   if (!hasApiKeyScope(c, 'mcp')) {
+    const scopeHeaders = mcpHeaders({
+      'WWW-Authenticate': `Bearer error="insufficient_scope", scope="mcp", resource_metadata="${resourceMetadataUrl}"`,
+    })
     if (isJsonRpc) {
       return Response.json(
         {
           jsonrpc: '2.0',
-          error: { code: -32003, message: 'Forbidden: API key lacks required "mcp" scope' },
+          error: { code: -32003, message: 'Forbidden: token lacks required "mcp" scope' },
           id: null,
         },
-        { status: 403, headers: { 'MCP-Protocol-Version': MCP_PROTOCOL_VERSION } },
+        { status: 403, headers: scopeHeaders },
       )
     }
-    return Response.json({ error: { message: 'Forbidden: API key lacks required "mcp" scope' } }, { status: 403 })
+    return Response.json(
+      { error: { message: 'Forbidden: token lacks required "mcp" scope' } },
+      { status: 403, headers: scopeHeaders },
+    )
   }
 
   return null
@@ -208,13 +225,13 @@ export async function handleMcpGet(c) {
   if (accept.includes('text/event-stream') && !accept.includes('application/json')) {
     return new Response(null, {
       status: 405,
-      headers: {
+      headers: mcpHeaders({
         Allow: 'POST, DELETE',
-        'MCP-Protocol-Version': MCP_PROTOCOL_VERSION,
-      },
+      }),
     })
   }
 
+  const origin = getOAuthOrigin(c)
   const tools = listPublicTools()
   return Response.json(
     {
@@ -223,20 +240,24 @@ export async function handleMcpGet(c) {
       protocolVersion: MCP_PROTOCOL_VERSION,
       supportedProtocolVersions: SUPPORTED_PROTOCOL_VERSIONS,
       status: 'online',
+      authMethod: c.data.oauthToken ? 'oauth' : c.data.isAgent ? 'apiKey' : 'session',
       authenticatedAs: {
         id: c.data.user.id,
         name: c.data.user.name || c.data.user.email || 'User',
         email: c.data.user.email || null,
       },
+      oauth: {
+        protectedResourceMetadata: getProtectedResourceMetadataUrl(origin),
+        authorizationServerMetadata: `${origin}/.well-known/oauth-authorization-server`,
+      },
       toolsCount: tools.length,
       resourcesCount: RESOURCES.length,
       promptsCount: PROMPTS.length,
-      instructions: 'Connect via any MCP client using endpoint "/mcp" with an API key generated in /settings.',
+      instructions:
+        'Connect via any MCP client using endpoint "/mcp" with OAuth 2.1 discovery or an API key generated in /settings.',
     },
     {
-      headers: {
-        'MCP-Protocol-Version': MCP_PROTOCOL_VERSION,
-      },
+      headers: mcpHeaders(),
     },
   )
 }
@@ -247,9 +268,7 @@ export async function handleMcpDelete(c) {
 
   return new Response(null, {
     status: 204,
-    headers: {
-      'MCP-Protocol-Version': MCP_PROTOCOL_VERSION,
-    },
+    headers: mcpHeaders(),
   })
 }
 
@@ -257,7 +276,7 @@ export async function handleMcpPost(c) {
   const denied = checkMcpAccess(c, true)
   if (denied) return denied
 
-  const baseHeaders = { 'MCP-Protocol-Version': MCP_PROTOCOL_VERSION }
+  const baseHeaders = mcpHeaders()
 
   let rpc
   try {
@@ -319,7 +338,7 @@ export async function handleMcpPost(c) {
         id: rpc.id ?? null,
         error: response.error,
       },
-      { status: response.status || 400, headers: baseHeaders },
+      { status: response.status || 400, headers: { ...baseHeaders, ...(response.headers || {}) } },
     )
   }
 
@@ -467,7 +486,22 @@ async function handleRpcItem(c, rpc) {
         error: { code: -32602, message: 'Invalid params: resource "uri" is required' },
       }
     }
-    const content = await readResource(c, uri)
+    let content
+    try {
+      content = await readResource(c, uri)
+    } catch (err) {
+      if (err?.status === 403 && err?.requiredScope) {
+        const resourceMetadataUrl = getProtectedResourceMetadataUrl(getOAuthOrigin(c))
+        return {
+          status: 403,
+          error: { code: -32003, message: err.message },
+          headers: {
+            'WWW-Authenticate': `Bearer error="insufficient_scope", scope="${err.requiredScope}", resource_metadata="${resourceMetadataUrl}"`,
+          },
+        }
+      }
+      throw err
+    }
     if (!content) {
       return {
         status: 404,
@@ -500,7 +534,22 @@ async function handleRpcItem(c, rpc) {
       }
     }
     const promptArgs = params?.arguments && typeof params.arguments === 'object' ? params.arguments : {}
-    const prompt = await getPrompt(c, promptName, promptArgs)
+    let prompt
+    try {
+      prompt = await getPrompt(c, promptName, promptArgs)
+    } catch (err) {
+      if (err?.status === 403 && err?.requiredScope) {
+        const resourceMetadataUrl = getProtectedResourceMetadataUrl(getOAuthOrigin(c))
+        return {
+          status: 403,
+          error: { code: -32003, message: err.message },
+          headers: {
+            'WWW-Authenticate': `Bearer error="insufficient_scope", scope="${err.requiredScope}", resource_metadata="${resourceMetadataUrl}"`,
+          },
+        }
+      }
+      throw err
+    }
     if (!prompt) {
       return {
         status: 400,
