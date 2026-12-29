@@ -257,9 +257,11 @@ describe('Passkey User Binding, Credential Ownership, and Collision Protection',
     // 5. Validation & normalization edge cases on /auth/passkeys/create and /auth/passkeys/verify
     const getCreate = await fetch(`${baseUrl}/auth/passkeys/create`, { headers: { Cookie: alphaCookie } })
     expect(getCreate.status).toBe(405)
+    expect(getCreate.headers.get('allow')).toBe('POST')
 
     const getVerify = await fetch(`${baseUrl}/auth/passkeys/verify`)
     expect(getVerify.status).toBe(405)
+    expect(getVerify.headers.get('allow')).toBe('POST')
 
     const badJsonCreate = await fetch(`${baseUrl}/auth/passkeys/create`, {
       method: 'POST',
@@ -449,5 +451,60 @@ describe('Passkey User Binding, Credential Ownership, and Collision Protection',
       'canceled or timed out',
     )
     expect(formatPasskeyError({ data: { error: { message: 'Challenge expired' } } })).toBe('Challenge expired')
+  })
+
+  it('enforces allowed HTTP methods with Allow headers across all /auth/* routes', async () => {
+    const cases = [
+      { path: '/auth/email/start', method: 'GET', allow: 'POST' },
+      { path: '/auth/email/verify', method: 'POST', allow: 'GET' },
+      { path: '/auth/email/verify', method: 'HEAD', allow: 'GET' },
+      { path: '/auth/passkeys/new', method: 'GET', allow: 'POST' },
+      { path: '/auth/passkeys/start', method: 'GET', allow: 'POST' },
+      { path: '/auth/passkeys/create', method: 'GET', allow: 'POST' },
+      { path: '/auth/passkeys/verify', method: 'GET', allow: 'POST' },
+      { path: '/auth/passkeys/list', method: 'POST', allow: 'GET' },
+      { path: '/auth/passkeys/check', method: 'DELETE', allow: 'GET, POST' },
+      { path: '/auth/passkeys/delete', method: 'GET', allow: 'POST, DELETE' },
+      { path: '/auth/passkeys/remove', method: 'GET', allow: 'POST, DELETE' },
+    ]
+
+    for (const { path, method, allow } of cases) {
+      const res = await fetch(`${baseUrl}${path}`, { method, redirect: 'manual' })
+      expect(res.status, `${method} ${path}`).toBe(405)
+      expect(res.headers.get('allow'), `${method} ${path} Allow`).toBe(allow)
+      expect(res.headers.get('set-cookie'), `${method} ${path} Set-Cookie`).toBeNull()
+      if (method !== 'HEAD') {
+        expect(await res.json(), `${method} ${path} body`).toEqual({ error: { message: 'Method not allowed' } })
+      }
+    }
+
+    // Scanners sending HEAD or POST to a valid magic-link URL must get 405 without consuming the one-time token
+    const startRes = await fetch(`${baseUrl}/auth/email/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: `method-guard-${Date.now()}@example.com` }),
+    })
+    expect(startRes.status).toBe(200)
+    const { link } = await startRes.json()
+
+    const headVerify = await fetch(link, { method: 'HEAD', redirect: 'manual' })
+    expect(headVerify.status).toBe(405)
+    expect(headVerify.headers.get('allow')).toBe('GET')
+
+    const postVerify = await fetch(link, { method: 'POST', redirect: 'manual' })
+    expect(postVerify.status).toBe(405)
+    expect(postVerify.headers.get('allow')).toBe('GET')
+
+    const getVerify = await fetch(link, { method: 'GET', redirect: 'manual' })
+    expect(getVerify.status).toBe(302)
+
+    // Authenticated GET on /auth/passkeys/new must also be rejected with 405 before writing a challenge
+    const cookie = extractCookieHeader(getVerify)
+    const authedGetNew = await fetch(`${baseUrl}/auth/passkeys/new`, {
+      method: 'GET',
+      headers: { Cookie: cookie },
+    })
+    expect(authedGetNew.status).toBe(405)
+    expect(authedGetNew.headers.get('allow')).toBe('POST')
   })
 })

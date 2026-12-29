@@ -77,9 +77,13 @@ function assertInteractiveSession(c) {
   return null
 }
 
+function methodNotAllowed(allow) {
+  return Response.json({ error: { message: 'Method not allowed' } }, { status: 405, headers: { Allow: allow } })
+}
+
 async function validatePasskeyVerifyRequest(c) {
   if (c.request.method !== 'POST') {
-    return { error: Response.json({ error: { message: 'Method not allowed' } }, { status: 405 }) }
+    return { error: methodNotAllowed('POST') }
   }
   let verifyBody = null
   try {
@@ -225,7 +229,7 @@ export async function onRequest(c) {
   if (p[0] == 'email') {
     if (p[1] == 'start') {
       if (c.request.method !== 'POST') {
-        return Response.json({ error: { message: 'Method not allowed' } }, { status: 405 })
+        return methodNotAllowed('POST')
       }
 
       let body = null
@@ -253,6 +257,9 @@ export async function onRequest(c) {
       return res
     }
     if (p[1] == 'verify') {
+      if (c.request.method !== 'GET') {
+        return methodNotAllowed('GET')
+      }
       const token = new URL(c.request.url).searchParams.get('token')
       if (!token) {
         return Response.json({ error: { message: 'Verification token is required' } }, { status: 400 })
@@ -273,19 +280,25 @@ export async function onRequest(c) {
     }
   } else if (p[0] == 'passkeys') {
     if (p[1] == 'new') {
+      if (c.request.method !== 'POST') {
+        return methodNotAllowed('POST')
+      }
       const authErr = assertInteractiveSession(c)
       if (authErr) return authErr
       return await passkeys.new(c)
     }
     if (p[1] == 'start') {
+      if (c.request.method !== 'POST') {
+        return methodNotAllowed('POST')
+      }
       return await passkeys.start(c)
     }
     if (p[1] == 'create') {
+      if (c.request.method !== 'POST') {
+        return methodNotAllowed('POST')
+      }
       const authErr = assertInteractiveSession(c)
       if (authErr) return authErr
-      if (c.request.method !== 'POST') {
-        return Response.json({ error: { message: 'Method not allowed' } }, { status: 405 })
-      }
       let body = null
       try {
         const text = await c.request.clone().text()
@@ -328,16 +341,25 @@ export async function onRequest(c) {
       return await passkeys.verify(c)
     }
     if (p[1] == 'check') {
+      if (c.request.method !== 'GET' && c.request.method !== 'POST') {
+        return methodNotAllowed('GET, POST')
+      }
       const authErr = assertInteractiveSession(c)
       if (authErr) return authErr
       return await passkeys.check(c)
     }
-    if (p[1] == 'list' && c.request.method === 'GET') {
+    if (p[1] == 'list') {
+      if (c.request.method !== 'GET') {
+        return methodNotAllowed('GET')
+      }
       const authErr = assertInteractiveSession(c)
       if (authErr) return authErr
       return await passkeys.list(c)
     }
-    if ((p[1] == 'delete' || p[1] == 'remove') && (c.request.method === 'POST' || c.request.method === 'DELETE')) {
+    if (p[1] == 'delete' || p[1] == 'remove') {
+      if (c.request.method !== 'POST' && c.request.method !== 'DELETE') {
+        return methodNotAllowed('POST, DELETE')
+      }
       const authErr = assertInteractiveSession(c)
       if (authErr) return authErr
       return await passkeys.delete(c)
