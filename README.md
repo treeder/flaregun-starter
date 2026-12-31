@@ -86,9 +86,10 @@ let users = await c.data.d1.all(User, {
 
 See the [D1 docs](https://github.com/treeder/flaregun/blob/main/README.md#d1-sqlite-database) in flaregun for more complex examples.
 
-## Layout
+## Design & Layout
 
-Edit [layout.js](./functions/layout.js) to update the layout of your app.
+- See [DESIGN.md](./DESIGN.md) for the app's design system (Material 3 color tokens, light/dark themes, `rem` typography scale, layout shell, components, and accessibility rules). When starting a new project from this template, customize `DESIGN.md` first and sync the theme tokens.
+- Edit [layout.js](./functions/layout.js) to update the page shell, header, navigation, and footer of your app.
 
 ## Progressive Web App (PWA)
 
