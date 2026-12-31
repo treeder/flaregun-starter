@@ -241,6 +241,23 @@ Triggers scheduled functions at custom intervals using a single Cloudflare minut
 
 ---
 
+## Design System (`DESIGN.md`)
+
+[`DESIGN.md`](../DESIGN.md) at the repository root is the **single source of truth** for visual design, theme tokens, typography, layout, surfaces, component patterns, and accessibility.
+
+### Critical Rule — Always Work Off `DESIGN.md`
+
+- **Read [`DESIGN.md`](../DESIGN.md) before creating or modifying any UI, page, layout, web component, or stylesheet.**
+- **For new projects started from `flaregun-starter`:** Define or customize the app's visual identity, palette, typography, and patterns in [`DESIGN.md`](../DESIGN.md) **first**, then sync those choices into [`public/css/light.css`](../public/css/light.css), [`public/css/dark.css`](../public/css/dark.css), [`functions/css/styles.css.js`](../functions/css/styles.css.js), [`functions/layout.js`](../functions/layout.js), and [`public/manifest.webmanifest`](../public/manifest.webmanifest).
+- **Keep `DESIGN.md` in sync:** Whenever you add or change theme tokens, surface patterns, typography scales, or shared UI conventions, update [`DESIGN.md`](../DESIGN.md) in the same change so it never drifts from the implementation.
+- **Follow the design invariants enforced by [`DESIGN.md`](../DESIGN.md) and [`tests/typography-tokens.test.js`](../tests/typography-tokens.test.js):**
+  - Never hardcode hex/RGB colors in pages or components — use `--md-sys-color-*` tokens so light/dark mode and rebranding work automatically.
+  - Never use `px` for `font-size`, `line-height`, or `letter-spacing`, and never set `font-size` on `:root` or `html` — use `rem` and the Material 3 typescale tokens/classes in [`functions/css/typography.css.js`](../functions/css/typography.css.js).
+  - Maintain WCAG 2.2 AA contrast (`>= 4.5:1` for text, `>= 3:1` for non-text boundaries) in both light and dark modes, respect `prefers-reduced-motion`, and support `forced-colors`.
+  - Import `{ styles } from '/css/styles.js'` inside Lit components so Shadow DOM shares typography, layout utilities, `.card`, and `.status-pill` / `.status-badge` styles.
+
+---
+
 ## Material 3 Web Components (`appoxy/material`)
 
 The starter app uses standard Material 3 ESM web components via [appoxy/material](https://github.com/appoxy/material) mapped to `material/` in the import map.
