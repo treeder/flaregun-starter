@@ -3,7 +3,7 @@
 > **Source of Truth for UI & Visual Design.**
 > All pages, layouts, Lit web components, and stylesheets in this project work off this file.
 >
-> **Starting a new project from `flaregun-starter`?** Customize this file first to define your brand identity, color palette, typography, and component patterns, then sync the CSS tokens and branding files listed in [Customizing for a New Project](#customizing-for-a-new-project). Keep `DESIGN.md` updated whenever you introduce new tokens, surfaces, or reusable UI conventions.
+> **Starting a new project from `flaregun-starter`?** Customize this file first to define your brand identity, color palette, typography, and component patterns, then sync the CSS tokens and branding files listed in [Customizing for a New Project](#9-customizing-for-a-new-project). Keep `DESIGN.md` updated whenever you introduce new tokens, surfaces, or reusable UI conventions.
 
 ---
 
@@ -12,7 +12,7 @@
 - **Identity (Starter Default):** Crisp, modern, developer-friendly **Material 3** aesthetic anchored by electric violet (`#6200ea` light / `#bb86fc` dark), cool neutral surfaces, and soft `oklab` atmospheric accents. _(Replace with your product's brand voice and mood when starting a new app.)_
 - **Material 3 First:** Built on standard Material 3 ESM web components ([`appoxy/material`](https://github.com/appoxy/material)) with native browser import maps—zero framework lock-in and consistent interactive states out of the box.
 - **Adaptive Light & Dark Mode:** Every surface, border, and text color flows through `--md-sys-color-*` tokens that adapt automatically via `color-scheme: light dark` and `@import url(dark.css) (prefers-color-scheme: dark)`.
-- **Accessible by Default:** WCAG 2.2 AA contrast (`>= 4.5:1` for text, `>= 3:1` for non-text boundaries), relative `rem` typography that respects OS text scaling, `prefers-reduced-motion` guards, and `forced-colors` high-contrast fallbacks—enforced by automated tests in [`tests/typography-tokens.test.js`](./tests/typography-tokens.test.js).
+- **Accessible by Default:** WCAG 2.2 AA contrast (`>= 4.5:1` for text, `>= 3:1` for non-text boundaries), relative `rem` typography that respects OS text scaling, `prefers-reduced-motion` guards, and `forced-colors` high-contrast fallbacks—with `rem` scaling, zero-`px` typography, `forced-colors` rules, and semantic status contrast verified by [`tests/typography-tokens.test.js`](./tests/typography-tokens.test.js).
 - **Tonal Hierarchy Over Heavy Shadows:** Distinguish elevation with Material 3 surface container tiers (`lowest` -> `highest`) and crisp `outline-variant` hairlines rather than heavy drop shadows.
 
 ---
